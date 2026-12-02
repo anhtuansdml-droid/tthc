@@ -131,14 +131,12 @@
 
   function positionPanel(){
     if(!panel.classList.contains('show'))return;
-    const mobile=window.innerWidth<=480;
-    const small=window.innerWidth<=700;
-    if(mobile){
-      panel.style.left='0px';panel.style.top='0px';panel.style.right='auto';panel.style.bottom='auto';panel.style.width='100vw';panel.style.height='100dvh';
-      return;
-    }
-    if(small){
-      panel.style.left='8px';panel.style.top='8px';panel.style.right='auto';panel.style.bottom='auto';panel.style.width='calc(100vw - 16px)';panel.style.height='calc(100dvh - 16px)';
+    if (window.innerWidth <= 900) {
+      const viewport = window.visualViewport;
+      panel.style.left = (viewport?.offsetLeft || 0) + 'px';
+      panel.style.top = (viewport?.offsetTop || 0) + 'px';
+      panel.style.width = viewport ? viewport.width + 'px' : '100%';
+      panel.style.height = viewport ? viewport.height + 'px' : '100dvh';
       return;
     }
     const r=launcher.getBoundingClientRect(),pw=Math.min(430,window.innerWidth-28),ph=Math.min(680,window.innerHeight-110),gap=12,pad=10;
@@ -172,14 +170,36 @@
   });
   function endDrag(){if(!drag.active)return;drag.active=false;launcher.classList.remove('dragging');keepInViewport();saveLauncherPosition();positionPanel()}
   launcher.addEventListener('pointerup',endDrag);launcher.addEventListener('pointercancel',endDrag);
-  launcher.addEventListener('click',e=>{if(dragMoved){e.preventDefault();e.stopPropagation();dragMoved=false;return}panel.classList.add('show');positionPanel();input.focus()});
-  close.onclick=()=>panel.classList.remove('show');
+  let assistantOpener;
+  window.openTthcAssistant = opener => {
+    assistantOpener = opener;
+    panel.classList.add('show');
+    positionPanel();
+    if (window.innerWidth > 900) input.focus();
+    else close.focus({ preventScroll: true });
+  };
+  launcher.addEventListener('click', e => {
+    if (dragMoved) {
+      e.preventDefault();
+      dragMoved = false;
+      return;
+    }
+    window.openTthcAssistant(launcher);
+  });
+  close.onclick = () => {
+    panel.classList.remove('show');
+    assistantOpener?.focus({ preventScroll: true });
+  };
   send.onclick=ask;
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ask()}};
   document.querySelectorAll('.tthc-suggest').forEach(b=>b.addEventListener('click',()=>{input.value=b.dataset.q||b.textContent.trim();ask()}));
-  window.addEventListener('resize',()=>{keepInViewport();positionPanel()});
-  if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>positionPanel());
-  restoreLauncherPosition();
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 900) keepInViewport();
+    positionPanel();
+  });
+  window.visualViewport?.addEventListener('resize', positionPanel);
+  window.visualViewport?.addEventListener('scroll', positionPanel);
+  if (window.innerWidth > 900) restoreLauncherPosition();
   addMessage('Xin chào! 👋 Tôi là Trợ lý TTHC Mường Lay. Anh/chị chỉ cần nói việc mình muốn làm, không cần nhớ tên thủ tục. Tôi sẽ tìm các thủ tục phù hợp và đưa ra tối đa 3 lựa chọn để anh/chị xem.');
   loadData();
 })();

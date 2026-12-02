@@ -208,6 +208,7 @@ function setupSearch(){
     panel.querySelectorAll(".search-suggestion").forEach(button=>button.addEventListener("click",()=>{
       const selected=shownResults[Number(button.dataset.suggestionIndex)];
       hideSuggestions();
+      searchInput.blur();
       if(selected)showDetail(selected);
     }));
   };
@@ -229,7 +230,7 @@ function setupSearch(){
     if(event.key==="Escape")hideSuggestions();
   });
   document.addEventListener("click",event=>{
-    if(!event.target.closest(".ml-hero-search"))hideSuggestions();
+    if(!event.target.closest(".ml-hero-search, .ml-quick button, [data-search-query]"))hideSuggestions();
   });
 }
 function setupModal(){const close=document.getElementById("modalClose");if(close)close.addEventListener("click",()=>modal?.classList.remove("show"));if(modal)modal.addEventListener("click",e=>{if(e.target===modal)modal.classList.remove("show")});document.addEventListener("keydown",e=>{if(e.key==="Escape")modal?.classList.remove("show")});}
