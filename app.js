@@ -52,7 +52,7 @@ function setupSourceLink() {
 }
 
 function isTrialProcedure(item) {
-  return normalize(item?.trangThai || "") === "dang thu nghiem";
+  return normalize(item?.trangThai || "").replace(/đ/g, "d") === "dang thu nghiem";
 }
 
 function isNoOnlineService(item) {
