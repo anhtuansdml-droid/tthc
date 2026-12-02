@@ -51,6 +51,10 @@ function setupSourceLink() {
   sourceLink.textContent = DATA_SOURCE_NAME;
 }
 
+function isTrialProcedure(item) {
+  return normalize(item?.trangThai || "") === "dang thu nghiem";
+}
+
 function isNoOnlineService(item) {
   const service = normalize(`${item?.mucDichVu || ""} ${item?.mucDo || ""}`);
   return service.includes("chua cung cap dvc") || service.includes("chua cung cap dich vu cong");
@@ -124,6 +128,12 @@ function updateStatistics() {
   if (totalCount) totalCount.textContent = total;
   if (fullCount) fullCount.textContent = full;
   if (partialCount) partialCount.textContent = partial;
+  const trialCount = procedures.filter(isTrialProcedure).length;
+  const catalogNote = document.getElementById("catalogNote");
+  if (catalogNote) {
+    catalogNote.hidden = trialCount === 0;
+    catalogNote.textContent = trialCount ? "Danh mục gồm " + trialCount + " thủ tục đang thử nghiệm." : "";
+  }
 }
 function getFieldNames(items=procedures) { return [...new Set(items.map(item=>item.linhVuc||"Chưa xác định"))].sort((a,b)=>a.localeCompare(b,"vi")); }
 function getFieldsForDisplay(list) { return list.filter(item=>visibleFields.has(item.linhVuc||"Chưa xác định")); }
@@ -169,7 +179,7 @@ function showFieldProcedures(field){
     window.scrollTo({top:document.querySelector(".main")?.offsetTop||0,behavior:"smooth"});
   });
 }
-function procedureHtml(item,index){const noOnlineService=isNoOnlineService(item);const s=normalize(item.mucDichVu);const type=s==="toan trinh"?"full":s==="mot phan"?"partial":"none";const label=noOnlineService?"CHƯA CUNG CẤP DỊCH VỤ CÔNG":(item.mucDichVu||"Chưa cập nhật");return `<div class="procedure-item" data-index="${index}"><div class="procedure-code">${escapeHtml(item.ma||"")}</div><div class="procedure-name">${escapeHtml(item.ten||"")}</div><div class="procedure-meta"><span class="badge ${type}">${escapeHtml(label)}</span><span class="badge">${escapeHtml(item.coQuanChuTri||item.coQuanThucHien||"Chưa có thông tin cơ quan")}</span></div></div>`;}
+function procedureHtml(item,index){const noOnlineService=isNoOnlineService(item);const s=normalize(item.mucDichVu);const type=s==="toan trinh"?"full":s==="mot phan"?"partial":"none";const label=noOnlineService?"CHƯA CUNG CẤP DỊCH VỤ CÔNG":(item.mucDichVu||"Chưa cập nhật");return `<div class="procedure-item" data-index="${index}"><div class="procedure-code">${escapeHtml(item.ma||"")}</div><div class="procedure-name">${escapeHtml(item.ten||"")}</div><div class="procedure-meta">${isTrialProcedure(item) ? '<span class="badge">Đang thử nghiệm</span>' : ""}<span class="badge ${type}">${escapeHtml(label)}</span><span class="badge">${escapeHtml(item.coQuanChuTri||item.coQuanThucHien||"Chưa có thông tin cơ quan")}</span></div></div>`;}
 
 function showDetail(item){
   if(!modal||!modalBody||!item)return;
@@ -189,7 +199,7 @@ function setupSearch(){
     if(!items.length){
       panel.innerHTML='<div class="search-suggestions-empty">Không tìm thấy thủ tục phù hợp.</div>';
     }else{
-      panel.innerHTML=shownResults.map((item,index)=>'<button type="button" class="search-suggestion" role="option" aria-selected="false" data-suggestion-index="'+index+'"><span class="search-suggestion-code">'+escapeHtml(item.ma||"Mã chưa cập nhật")+'</span><span class="search-suggestion-main"><strong>'+escapeHtml(item.ten||"Chưa có tên thủ tục")+'</strong><small>'+escapeHtml(item.linhVuc||item.coQuanChuTri||"Thủ tục hành chính")+'</small></span><span class="search-suggestion-arrow" aria-hidden="true">↗</span></button>').join("")+
+      panel.innerHTML=shownResults.map((item,index)=>'<button type="button" class="search-suggestion" role="option" aria-selected="false" data-suggestion-index="'+index+'"><span class="search-suggestion-code">'+escapeHtml(item.ma||"Mã chưa cập nhật")+'</span><span class="search-suggestion-main"><strong>'+escapeHtml(item.ten||"Chưa có tên thủ tục")+'</strong><small>'+escapeHtml((item.linhVuc||item.coQuanChuTri||"Thủ tục hành chính") + (isTrialProcedure(item) ? " · Đang thử nghiệm" : ""))+'</small></span><span class="search-suggestion-arrow" aria-hidden="true">↗</span></button>').join("")+
         (items.length>shownResults.length?'<div class="search-suggestions-footer">Đang hiển thị '+shownResults.length+' trong '+items.length+' kết quả phù hợp</div>':'');
     }
     panel.hidden=false;

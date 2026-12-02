@@ -31,7 +31,7 @@
     const box=document.querySelector('.sync-box');
     if(!box||document.getElementById('dieuphoiFastSync'))return;
     const row=document.createElement('div');row.className='dieuphoi-sync-box';
-    row.innerHTML=`<div><strong>⚡ ĐỒNG BỘ TỪ ĐIỀU PHỐI SIÊU TỐC</strong><span>Lấy trực tiếp danh mục TTHC từ Điều phối DVC và cập nhật dữ liệu website.</span><div id="dieuphoiSyncMsg" class="dieuphoi-sync-msg">Sẵn sàng đồng bộ.</div></div><button id="dieuphoiFastSync" class="dieuphoi-sync-btn" type="button">⚡ ĐỒNG BỘ ĐIỀU PHỐI SIÊU TỐC</button>`;
+    row.innerHTML=`<div><strong>⚡ ĐỒNG BỘ TỪ GOOGLE SHEETS</strong><span>Lấy trực tiếp danh mục TTHC từ Google Sheets và cập nhật dữ liệu website.</span><div id="dieuphoiSyncMsg" class="dieuphoi-sync-msg">Sẵn sàng đồng bộ.</div></div><button id="dieuphoiFastSync" class="dieuphoi-sync-btn" type="button">⚡ ĐỒNG BỘ GOOGLE SHEETS</button>`;
     box.appendChild(row);
     document.getElementById('dieuphoiFastSync').onclick=syncDieuphoi;
   }
@@ -40,16 +40,16 @@
     const token=sessionStorage.getItem('tthc_admin_token')||'';
     if(!token){msg.className='dieuphoi-sync-msg err';msg.textContent='⚠ Chưa đăng nhập quản trị.';return}
     if(!confirm('Đồng bộ trực tiếp dữ liệu từ Điều phối DVC?\n\nDanh mục TTHC hiện tại sẽ được đối chiếu và cập nhật theo dữ liệu nguồn.'))return;
-    btn.disabled=true;btn.textContent='⏳ ĐANG ĐỒNG BỘ...';msg.className='dieuphoi-sync-msg';msg.textContent='Đang lấy dữ liệu trực tiếp từ Điều phối DVC...';
+    btn.disabled=true;btn.textContent='⏳ ĐANG ĐỒNG BỘ...';msg.className='dieuphoi-sync-msg';msg.textContent='Đang lấy dữ liệu từ Google Sheets...';
     try{
       const r=await fetch('/api/sync?action=dieuphoi',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store'});
       const m=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(m.message||`Máy chủ trả về HTTP ${r.status}`);
-      msg.className='dieuphoi-sync-msg ok';msg.textContent=`✓ Đồng bộ xong: ${Number(m.total||0).toLocaleString('vi-VN')} TTHC · +${m.added||0} mới · ${m.changed||0} thay đổi · ${m.removed||0} bãi bỏ.`;
+      msg.className='dieuphoi-sync-msg ok';msg.textContent=`✓ Đồng bộ xong: ${Number(m.total||0).toLocaleString('vi-VN')} TTHC · +${m.added||0} mới · ${m.changed||0} thay đổi · ${m.removed||0} không còn trong nguồn.`;
       const ids=[['syncTime',m.syncedAt?new Date(m.syncedAt).toLocaleString('vi-VN'):'—'],['syncTotal',m.total??'—'],['syncFull',m.full??'—'],['syncPartial',m.partial??'—']];ids.forEach(([id,v])=>{const e=document.getElementById(id);if(e)e.textContent=v});
-      const sm=document.getElementById('syncMessage');if(sm){sm.style.display='block';sm.textContent='✓ Đã đồng bộ trực tiếp từ Điều phối DVC.'}
+      const sm=document.getElementById('syncMessage');if(sm){sm.style.display='block';sm.textContent='✓ Đã đồng bộ từ Google Sheets.'}
     }catch(e){msg.className='dieuphoi-sync-msg err';msg.textContent='✕ Đồng bộ lỗi: '+(e.message||'Không xác định')}
-    finally{btn.disabled=false;btn.textContent='⚡ ĐỒNG BỘ ĐIỀU PHỐI SIÊU TỐC'}
+    finally{btn.disabled=false;btn.textContent='⚡ ĐỒNG BỘ GOOGLE SHEETS'}
   }
   function fmt(n){return Number(n||0).toLocaleString('vi-VN')}
   async function load(){

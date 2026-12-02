@@ -16,7 +16,7 @@
       const r = await fetch(url, { cache: 'no-store' });
       let body = {};
       try { body = await r.json(); } catch (_) {}
-      if (!r.ok || !body.ok) throw new Error(body.message || `Điều phối DVC HTTP ${r.status}`);
+      if (!r.ok || !body.ok) throw new Error(body.message || `Google Sheets HTTP ${r.status}`);
       return body;
     }
 
@@ -67,16 +67,16 @@
       statsBody.innerHTML = `
         <div class="source-stats-toolbar">
           <div class="source-stats-title"><span class="source-red-icon">▰</span><div><strong>THỐNG KÊ TTHC MƯỜNG LAY</strong><small>(Đồng bộ lúc ${esc(updatedText)})</small></div></div>
-          <button id="statsSyncBtn" class="stats-sync-btn" type="button">↻ &nbsp;ĐỒNG BỘ TỪ ĐIỀU PHỐI SIÊU TỐC</button>
+          <button id="statsSyncBtn" class="stats-sync-btn" type="button">↻ &nbsp;LÀM MỚI THỐNG KÊ</button>
         </div>
 
         <div class="source-summary-grid">
-          ${card('▱','TỔNG SỐ TTHC MƯỜNG LAY',data.total,'neutral','Dữ liệu lấy trực tiếp từ Điều phối DVC')}
+          ${card('▱','TỔNG SỐ TTHC MƯỜNG LAY',data.total,'neutral','Dữ liệu lấy trực tiếp từ Google Sheets')}
           ${card('⌂','TTHC CÓ CẤP XÃ',data.commune,'green')}
           ${card('▦','TTHC CÓ CẤP TỈNH',data.province,'blue')}
         </div>
 
-        <div class="source-section-heading"><span>▣</span><strong>DỊCH VỤ CÔNG</strong><div class="source-filters"><span>Điều phối DVC Siêu tốc</span><span>Không dùng danh mục 428 cũ</span></div></div>
+        <div class="source-section-heading"><span>▣</span><strong>DỊCH VỤ CÔNG</strong><div class="source-filters"><span>Google Sheets</span><span>Mã cơ quan H18.111</span></div></div>
         <div class="source-dvc-panel" style="margin-top:0">
           <div class="source-dvc-head"><div><span class="source-blue-icon">◔</span><strong>THỐNG KÊ DỊCH VỤ CÔNG MƯỜNG LAY</strong><small>Đồng bộ trực tiếp từ nguồn CSV</small></div></div>
           <div class="source-dvc-grid">
@@ -87,12 +87,12 @@
         </div>
 
         ${visitsHtml}
-        <div class="source-data-note"><strong>Nguồn:</strong> Điều phối DVC Siêu tốc · <b>${fmt(data.total)} TTHC Mường Lay</b> · <span>Nhấn “Đồng bộ” để lấy dữ liệu mới nhất</span></div>`;
+        <div class="source-data-note"><strong>Nguồn:</strong> Google Sheets · <b>${fmt(data.total)} TTHC Mường Lay</b> · <span>Danh mục kiểm tra mỗi sáng</span></div>`;
 
       document.getElementById('statsSyncBtn')?.addEventListener('click', async () => {
         const btn = document.getElementById('statsSyncBtn');
         if (btn) { btn.disabled = true; btn.textContent = '⟳  ĐANG ĐỒNG BỘ...'; }
-        showLoading('Đang lấy dữ liệu mới nhất từ Điều phối Siêu tốc...');
+        showLoading('Đang lấy dữ liệu mới nhất từ Google Sheets...');
         try {
           const data = await fetchStats(true);
           await render(data);
@@ -106,11 +106,11 @@
       });
     }
 
-    function showLoading(text='Đang lấy dữ liệu thống kê từ Điều phối Siêu tốc...') {
+    function showLoading(text='Đang lấy dữ liệu thống kê từ Google Sheets...') {
       statsBody.innerHTML = `<div class="stats-loading"><div class="stats-spinner"></div><strong>${text}</strong><span>Hệ thống đang đọc trực tiếp dữ liệu CSV nguồn</span></div>`;
     }
     function showError(error) {
-      statsBody.innerHTML = `<div class="stats-error"><strong>Không lấy được dữ liệu từ Điều phối DVC.</strong><span>${esc(error?.message || 'Lỗi không xác định')}</span><button id="statsRetry">↻ THỬ LẠI</button></div>`;
+      statsBody.innerHTML = `<div class="stats-error"><strong>Không lấy được dữ liệu từ Google Sheets.</strong><span>${esc(error?.message || 'Lỗi không xác định')}</span><button id="statsRetry">↻ THỬ LẠI</button></div>`;
       document.getElementById('statsRetry')?.addEventListener('click', openStats);
     }
     async function openStats(e) {

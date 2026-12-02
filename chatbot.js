@@ -40,7 +40,7 @@
       results.slice(0,3).forEach(r=>{
         const card=document.createElement('div');
         card.className='tthc-result';
-        card.innerHTML='<b>'+esc(r.ten||'')+'</b><small>'+esc(r.ma||'')+' · '+esc(r.linhVuc||'')+' · '+esc(r.mucDichVu||'Chưa cập nhật')+'</small><div class="tthc-result-actions"><a class="tthc-submit" href="'+esc(submitUrl(r)||searchUrl(r))+'" target="_blank" rel="noopener noreferrer">➤ TRA CỨU / NỘP TRỰC TUYẾN</a><button type="button" class="tthc-detail">XEM CHI TIẾT</button></div>';
+        card.innerHTML='<b>'+esc(r.ten||'')+'</b><small>'+esc(r.ma||'')+' · '+esc(r.linhVuc||'')+' · '+esc(r.mucDichVu||'Chưa cập nhật')+(r.trangThai==='Đang thử nghiệm'?' · Đang thử nghiệm':'')+'</small><div class="tthc-result-actions"><a class="tthc-submit" href="'+esc(r.trangThai==='Đang thử nghiệm'?searchUrl(r):submitUrl(r)||searchUrl(r))+'" target="_blank" rel="noopener noreferrer">'+(r.trangThai==='Đang thử nghiệm'?'TRA CỨU':'➤ TRA CỨU / NỘP TRỰC TUYẾN')+'</a><button type="button" class="tthc-detail">XEM CHI TIẾT</button></div>';
         card.querySelector('.tthc-detail').onclick=()=>{window.dispatchEvent(new CustomEvent('tthc:open',{detail:r.ma}));panel.classList.remove('show')};
         list.appendChild(card);
       });
@@ -53,6 +53,12 @@
 
   async function loadData(){
     if(procedures.length)return;
+    if (typeof window.loadTthcCatalog === 'function') {
+      try {
+        procedures = window.procedures?.length ? window.procedures : await window.loadTthcCatalog();
+        return;
+      } catch (_) {}
+    }
     for(const u of ['data/tthc-live.json','data/tthc_430_2026-10-20.json','data/tthc.json']){
       try{
         const r=await fetch(u,{cache:'no-store'});
