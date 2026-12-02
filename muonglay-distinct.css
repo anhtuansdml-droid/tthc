@@ -900,3 +900,75 @@ body.ml-link-open{overflow:hidden!important}
 @media(max-width:700px){
  .search-suggestions{max-height:min(48vh,390px)!important}
 }
+
+/* Giữ nút gọi hỗ trợ và chỉ đường cùng một hàng điều hướng. */
+body .nav .nav-inner > .nav-support-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0 !important;
+  max-width: none !important;
+  width: auto !important;
+}
+body .nav .nav-support-actions > :is(.support-btn, .directions-btn) {
+  display: flex !important;
+  grid-column: auto !important;
+  grid-row: 1;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 5px 9px !important;
+  border: 1px solid #f0cecc !important;
+  border-radius: 11px !important;
+  background: #fff8f7 !important;
+  color: #9a1b27 !important;
+  box-shadow: none !important;
+  font-size: .8125rem !important;
+  font-weight: 800;
+  line-height: 1.15 !important;
+  text-decoration: none;
+  white-space: nowrap !important;
+}
+body .nav .nav-support-actions > .support-btn {
+  background: #fff7e8 !important;
+  border-color: #efd9a8 !important;
+  color: #775619 !important;
+}
+.nav-support-actions > .directions-btn:is(:hover, :focus-visible) {
+  background: #ffefee !important;
+  border-color: #cd898c !important;
+}
+
+@media (min-width: 901px) and (max-width: 1250px) {
+  html body .nav .nav-inner {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+  }
+  html body .nav .nav-inner > :is(button, a) {
+    min-width: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+    white-space: normal !important;
+  }
+  html body .nav .nav-inner > .nav-support-actions { width: 100% !important; }
+}
+@media (max-width: 900px) {
+  html body .nav .nav-inner > .nav-support-actions {
+    width: 100% !important;
+    gap: 4px;
+  }
+}
+@media (max-width: 1250px) {
+  body .nav .nav-support-actions > :is(.support-btn, .directions-btn) {
+    padding-inline: 4px !important;
+    font-size: .75rem !important;
+  }
+  .nav-support-actions .nav-support-icon { display: none; }
+  .nav-support-phone { display: grid; gap: 2px; text-align: center; }
+}
