@@ -40,7 +40,11 @@
   async function data(url, signal) {
     const response = await fetch(url, { signal });
     const payload = await response.json();
-    if (!response.ok || !payload.ok) throw new Error(payload.message || 'Không tải được dữ liệu.');
+    if (!response.ok || !payload.ok) {
+      const error = new Error(payload.message || 'Không tải được dữ liệu.');
+      error.checkedAt = payload.checkedAt;
+      throw error;
+    }
     return payload;
   }
 
@@ -74,7 +78,9 @@
       }
     } catch (error) {
       if (controller.signal.aborted) return;
-      body.innerHTML = `<div class="stats-message" role="status"><h3>${view === 'visits' ? 'Chưa có số liệu truy cập' : 'Chưa tải được lịch sử danh mục'}</h3><p>${escape(error.message)}</p><button class="stats-action" type="button" id="statsRetry">Thử lại</button></div>`;
+      const visitsUnavailable = view === 'visits';
+      const checked = visitsUnavailable && error.checkedAt ? `<p class="stats-note">Kiểm tra lúc ${escape(time(error.checkedAt))} (giờ Việt Nam)</p>` : '';
+      body.innerHTML = `<div class="stats-message" role="status"><h3>${visitsUnavailable ? 'Chưa xác minh được lượt truy cập hôm nay' : 'Chưa tải được lịch sử danh mục'}</h3><p>${escape(error.message)}</p>${checked}<button class="stats-action" type="button" id="statsRetry">Thử lại</button></div>`;
       document.getElementById('statsRetry').onclick = () => load(view, options);
     } finally {
       if (!controller.signal.aborted) body.removeAttribute('aria-busy');

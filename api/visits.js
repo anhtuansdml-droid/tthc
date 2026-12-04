@@ -32,7 +32,12 @@ async function readData() {
   const url = new URL(blob.url);
   url.searchParams.set('v', blob.etag);
   const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4500) });
-  if (!response.ok) throw new Error('Không đọc được tệp truy cập.');
+  if (!response.ok) {
+    if (response.status === 403 && (await response.text()).trim() === 'Your store is blocked') {
+      throw new BlobStoreSuspendedError();
+    }
+    throw new Error('Không đọc được tệp truy cập (HTTP ' + response.status + ').');
+  }
   if (response.headers.get('etag') !== blob.etag) throw new BlobPreconditionFailedError();
   return { data: clean(await response.json()), etag: blob.etag };
 }
@@ -94,9 +99,14 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, today });
   } catch (error) {
     console.error('VISITS_API_ERROR', error);
-    const message = error instanceof BlobStoreSuspendedError
-      ? 'Kho số liệu lượt truy cập đang tạm dừng do vượt hạn mức.'
-      : 'Kho số liệu lượt truy cập hiện chưa phản hồi.';
-    return res.status(503).json({ ok: false, message });
+    const paused = error instanceof BlobStoreSuspendedError;
+    return res.status(503).json({
+      ok: false,
+      today: null,
+      checkedAt: new Date().toISOString(),
+      message: paused
+        ? 'Kho lưu lượt truy cập trên Vercel đang tạm dừng. Website hiện chưa ghi nhận được lượt mới vào kho.'
+        : 'Website hiện chưa đọc được số liệu lượt truy cập.'
+    });
   }
 }
