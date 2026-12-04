@@ -1,0 +1,148 @@
+.stats-tabs { flex-wrap: wrap; row-gap: 0; }
+.case-stats {
+  --case-full: #147b63;
+  --case-partial: #3567b0;
+  --case-review: #a96719;
+  --case-unavailable: #657383;
+  --case-total: #ad1a32;
+  --case-border: var(--stats-line);
+}
+.case-import {
+  background: var(--stats-card);
+  border: 1px solid var(--case-border);
+  border-radius: 18px;
+  padding: 22px;
+}
+.case-import h3, .case-heading h3 { font-size: clamp(20px, 4vw, 27px); }
+.case-import p, .case-filename { margin: 7px 0 0; color: var(--stats-muted); line-height: 1.5; }
+.case-drop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 15px;
+  padding: 15px;
+  border: 1px dashed #c68a95;
+  border-radius: 13px;
+  background: linear-gradient(110deg, #a71a3112, transparent);
+  transition: background .2s, border-color .2s, box-shadow .2s;
+}
+.case-drop.case-dragging {
+  background: #b5193a1f;
+  border-color: #b5193a;
+  box-shadow: 0 0 0 4px #b5193a1a;
+}
+.case-drop strong, .case-drop small { display: block; }
+.case-drop small { margin-top: 4px; color: var(--stats-muted); }
+.case-file-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 47px;
+  border-radius: 10px 10px 14px 10px;
+  background: linear-gradient(145deg, #138369, #11604f);
+  color: #fff;
+  font: 800 25px/1 system-ui, sans-serif;
+  box-shadow: 0 4px 10px #14675244;
+}
+.case-pick {
+  margin-left: auto;
+  min-height: 43px;
+  border: 0;
+  border-radius: 9px;
+  padding: 8px 14px;
+  color: #fff;
+  background: linear-gradient(120deg, #9a1025, #bb2641);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 10px #99132b2b;
+  transition: transform .18s, box-shadow .18s;
+}
+.case-pick:hover { transform: translateY(-2px); box-shadow: 0 6px 16px #99132b45; }
+.case-import .case-privacy { margin-top: 9px; font-size: 13px; }
+.case-status {
+  width: fit-content;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--stats-bg);
+  font-size: 14px;
+  font-weight: 700;
+}
+.case-import .case-status[data-kind="success"] { background: #e1f3e9; color: #145a3c; }
+.case-import .case-status[data-kind="error"] { background: #fae6eb; color: #9c1b33; }
+.case-reading .case-file-mark { animation: case-reading 1s ease-in-out infinite alternate; }
+
+.case-result { margin: 18px 0 0; }
+.case-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.case-filename { font-size: 14px; overflow-wrap: anywhere; }
+.case-heading > .stats-action { flex: none; }
+.case-metrics { margin: 12px 0 15px; }
+.case-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 9px; }
+.case-total { --case-accent: var(--case-total); }
+.case-full { --case-accent: var(--case-full); }
+.case-partial { --case-accent: var(--case-partial); }
+.case-review { --case-accent: var(--case-review); }
+.case-unavailable { --case-accent: var(--case-unavailable); }
+.case-card {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 13px 12px;
+  min-width: 0;
+  border-radius: 12px;
+  border: 1px solid var(--case-border);
+  border-top: 3px solid var(--case-accent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--case-accent) 11%, var(--stats-card)), var(--stats-card) 68%);
+  box-shadow: 0 5px 14px #2330460b;
+}
+.case-card span { font-size: 14px; font-weight: 800; }
+.case-card strong { font-size: clamp(26px, 5.5vw, 42px); line-height: 1; font-variant-numeric: tabular-nums; }
+.case-card small { color: var(--stats-muted); font-size: 12px; }
+.case-card.case-enter { animation: case-enter .47s both cubic-bezier(.18,.65,.32,1); animation-delay: calc(var(--case-order) * 55ms); }
+.case-ratio { margin-top: 10px; display: flex; height: 10px; border-radius: 7px; overflow: hidden; background: var(--stats-card); }
+.case-ratio span { width: var(--case-share); height: 100%; background: var(--case-accent); }
+.case-ratio.case-sweep { transform-origin: left center; animation: case-sweep .65s .12s both ease-out; }
+
+.case-breakdown { padding: 17px; border: 1px solid var(--case-border); border-radius: 15px; background: var(--stats-card); }
+.case-warning { padding: 7px 10px; border-left: 3px solid var(--case-review); background: var(--stats-bg); line-height: 1.4; }
+.case-tools { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; margin-bottom: 10px; }
+.case-tools label { display: grid; gap: 4px; font-size: 14px; font-weight: 700; }
+.case-list { border-top: 1px solid var(--case-border); }
+.case-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px minmax(146px, 185px);
+  align-items: center;
+  gap: 13px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--case-border);
+}
+.case-row-name { overflow-wrap: anywhere; }
+.case-row-name small, .case-row-count small { display: block; color: var(--stats-muted); margin-top: 3px; }
+.case-row-count { text-align: right; font-variant-numeric: tabular-nums; }
+.case-row-level select { width: 100%; border-left: 4px solid var(--case-accent); }
+.case-sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(100%); overflow: hidden; white-space: nowrap; }
+.case-stats [hidden] { display: none; }
+
+@keyframes case-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes case-sweep { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes case-reading { to { transform: translateY(-3px); } }
+
+@media (max-width: 580px) {
+  .stats-tabs button { padding-inline: 8px; }
+  .case-import { padding: 13px; }
+  .case-drop { flex-wrap: wrap; padding: 11px; gap: 8px; }
+  .case-pick { margin: 3px 0 0; width: 100%; }
+  .case-breakdown { padding: 10px; }
+  .case-tools { grid-template-columns: 1fr; }
+  .case-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .case-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+  .case-row-level { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .case-reading .case-file-mark, .case-card.case-enter, .case-ratio.case-sweep { animation: none; }
+  .case-pick, .case-drop { transition: none; }
+}

@@ -6,6 +6,7 @@
   const close = document.getElementById('statsClose');
   const catalogTab = document.getElementById('statsCatalogTab');
   const visitsTab = document.getElementById('statsVisitsTab');
+  const casesTab = document.getElementById('statsCasesTab');
   const body = document.getElementById('statsBody');
   const categories = {
     added: 'Thêm mới',
@@ -27,6 +28,7 @@
 
   let request;
   let mode;
+  let casePanel;
   let history;
   let traffic;
   let filter = 'all';
@@ -55,11 +57,19 @@
     mode = view;
     catalogTab.setAttribute('aria-pressed', String(view === 'catalog'));
     visitsTab.setAttribute('aria-pressed', String(view === 'visits'));
+    casesTab.setAttribute('aria-pressed', String(view === 'cases'));
     body.setAttribute('aria-busy', 'true');
     body.innerHTML = '<p class="stats-message" role="status">Đang tải thống kê…</p>';
 
     try {
-      if (view === 'visits') {
+      if (view === 'cases') {
+        if (!casePanel) {
+          const { createCaseStatsPanel } = await import('./case-stats.js?v=20261204-cases');
+          if (controller.signal.aborted) return;
+          casePanel = createCaseStatsPanel();
+        }
+        body.replaceChildren(casePanel.element);
+      } else if (view === 'visits') {
         if (window.tthcVisitRecorded) await window.tthcVisitRecorded;
         const stats = await data('/api/visits', controller.signal);
         if (controller.signal.aborted) return;
@@ -80,7 +90,7 @@
       if (controller.signal.aborted) return;
       const visitsUnavailable = view === 'visits';
       const checked = visitsUnavailable && error.checkedAt ? `<p class="stats-note">Kiểm tra lúc ${escape(time(error.checkedAt))} (giờ Việt Nam)</p>` : '';
-      body.innerHTML = `<div class="stats-message" role="status"><h3>${visitsUnavailable ? 'Chưa xác minh được lượt truy cập hôm nay' : 'Chưa tải được lịch sử danh mục'}</h3><p>${escape(error.message)}</p>${checked}<button class="stats-action" type="button" id="statsRetry">Thử lại</button></div>`;
+      body.innerHTML = `<div class="stats-message" role="status"><h3>${{ cases: 'Chưa mở được công cụ thống kê hồ sơ', visits: 'Chưa xác minh được lượt truy cập hôm nay', catalog: 'Chưa tải được lịch sử danh mục' }[view]}</h3><p>${escape(error.message)}</p>${checked}<button class="stats-action" type="button" id="statsRetry">Thử lại</button></div>`;
       document.getElementById('statsRetry').onclick = () => load(view, options);
     } finally {
       if (!controller.signal.aborted) body.removeAttribute('aria-busy');
@@ -224,6 +234,7 @@
 
   function dismiss() {
     request?.abort();
+    casePanel?.reset();
     modal.classList.remove('show');
     modal.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('stats-open');
@@ -236,11 +247,13 @@
     document.body.classList.add('stats-open');
     modal.scrollTop = 0;
     close.focus({ preventScroll: true });
-    load('catalog');
+    load(location.hash === '#thong-ke-ho-so' ? 'cases' : 'catalog');
   };
   catalogTab.onclick = () => { if (mode !== 'catalog') load('catalog'); };
   visitsTab.onclick = () => { if (mode !== 'visits') load('visits'); };
+  casesTab.onclick = () => { if (mode !== 'cases') load('cases'); };
   close.onclick = dismiss;
+  if (location.hash === '#thong-ke-ho-so') trigger.click();
   modal.addEventListener('click', event => { if (event.target === modal) dismiss(); });
   modal.addEventListener('keydown', event => {
     if (event.key === 'Escape') dismiss();
