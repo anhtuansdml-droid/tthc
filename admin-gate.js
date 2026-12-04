@@ -1,10 +1,6 @@
 (() => {
   const TOKEN_KEY = 'tthc_admin_token';
-  const SHEET_API = '/api/google-sheet-tthc';
-  const SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQk2DNzNnpsDR4wTrzBjoy7aKtDKDeubqvnyBdlJstAzxobagxsvSo8kJX2TI9dXHlBMbUjO2htStuw/pub?gid=226385689&single=true&output=csv';
   let gateOpen = false;
-  let allowNextStats = false;
-  let allowNextStatsSync = false;
 
   function tokenUsable() {
     const token = sessionStorage.getItem(TOKEN_KEY) || '';
@@ -114,7 +110,7 @@
     close.focus();
   }
 
-  async function updateNow(button) {
+  async function updateNow() {
     const ok=await openGate('Tải file Excel cập nhật TTHC');
     if(!ok)return;
     openExcelUploader();
@@ -126,58 +122,14 @@
     const button = document.createElement('button');
     button.id = 'updateTthcBtn'; button.className = 'update-tthc-btn'; button.type = 'button';
     button.title = 'Cập nhật danh mục TTHC - yêu cầu mật khẩu quản trị'; button.textContent = '⟳ CẬP NHẬT TTHC';
-    button.addEventListener('click', () => updateNow(button));
+    button.addEventListener('click', updateNow);
     const refresh = document.getElementById('deepRefreshBtn');
     navInner.insertBefore(button, refresh || null);
-  }
-
-  function showStatisticsMaintenance() {
-    if(document.getElementById('statsMaintenanceDialog'))return;
-    const overlay=document.createElement('div');
-    overlay.id='statsMaintenanceDialog';
-    overlay.setAttribute('role','dialog');
-    overlay.setAttribute('aria-modal','true');
-    overlay.setAttribute('aria-label','Thông báo chức năng thống kê');
-    Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'100600',display:'flex',alignItems:'center',justifyContent:'center',padding:'18px',background:'rgba(14,23,39,.62)',backdropFilter:'blur(4px)'});
-    const card=document.createElement('div');
-    Object.assign(card.style,{width:'min(440px,100%)',padding:'30px 25px',background:'#fff',color:'#243146',textAlign:'center',borderRadius:'18px',boxShadow:'0 20px 60px rgba(0,0,0,.28)',border:'1px solid #e5eaf1',fontFamily:'Arial,sans-serif'});
-    const icon=document.createElement('div');icon.textContent='📊';Object.assign(icon.style,{fontSize:'42px',marginBottom:'12px'});
-    const heading=document.createElement('h2');heading.textContent='THỐNG KÊ ĐANG CẬP NHẬT';Object.assign(heading.style,{fontSize:'21px',color:'#b5121b',margin:'0 0 12px',lineHeight:'1.35'});
-    const message=document.createElement('p');message.textContent='Chức năng thống kê đang được hoàn thiện. Vui lòng quay lại sau.';Object.assign(message.style,{fontSize:'15px',lineHeight:'1.6',margin:'0 0 22px'});
-    const close=document.createElement('button');close.type='button';close.textContent='ĐÃ HIỂU';Object.assign(close.style,{background:'#b5121b',color:'#fff',border:'0',borderRadius:'10px',padding:'12px 27px',fontSize:'14px',fontWeight:'800',cursor:'pointer'});
-    const dismiss=()=>overlay.remove();
-    close.onclick=dismiss;overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss()});
-    const keydown=e=>{if(e.key==='Escape'){document.removeEventListener('keydown',keydown);dismiss()}};
-    document.addEventListener('keydown',keydown);
-    card.append(icon,heading,message,close);overlay.append(card);document.body.appendChild(overlay);close.focus();
-  }
-
-  function gateStatsClick(e) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    showStatisticsMaintenance();
-  }
-
-  async function gateStatsSyncClick(e) {
-    if (allowNextStatsSync) { allowNextStatsSync = false; return; }
-    const target = e.target?.closest?.('#statsSyncBtn');
-    if (!target) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    const ok = await openGate('Đồng bộ dữ liệu thống kê');
-    if (ok) { allowNextStatsSync = true; target.click(); }
   }
 
   function init() {
     injectStyle();
     ensureUpdateButton();
-    const statsBtn = document.getElementById('statsBtn');
-    if (statsBtn && statsBtn.dataset.adminGateBound !== '1') {
-      statsBtn.dataset.adminGateBound = '1'; statsBtn.addEventListener('click', gateStatsClick, true);
-    }
-    if (document.documentElement.dataset.adminGateDelegated !== '1') {
-      document.documentElement.dataset.adminGateDelegated = '1';
-      document.addEventListener('click', gateStatsSyncClick, true);
-    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true}); else init();

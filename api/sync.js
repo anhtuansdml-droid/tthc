@@ -30,17 +30,44 @@ function githubSettings(){
  if(!token)throw new Error('Chưa cấu hình GITHUB_TOKEN trên Vercel.');
  return {token,repo:String(process.env.GITHUB_REPO||'anhtuansdml-droid/tthc').trim(),branch:'main'};
 }
-export async function readSnapshot(){
- const {token,repo,branch}=githubSettings();
- const url='https://api.github.com/repos/'+repo+'/contents/'+LIVE_PATH+'?ref='+encodeURIComponent(branch);
- const r=await fetch(url,{cache:'no-store',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'TTHC-Muong-Lay-Sync'}});
- if(r.status===404)return null;
- if(!r.ok)throw new Error('Không đọc được bộ danh mục lưu trên GitHub (HTTP '+r.status+').');
- const item=await r.json();
- const data=JSON.parse(Buffer.from(String(item.content||'').replace(/\s/g,''),'base64').toString('utf8'));
- if(Array.isArray(data))return {sha:item.sha,procedures:data,meta:{ok:true,total:data.length,mode:'legacy'}};
- if(!data||!Array.isArray(data.procedures))throw new Error('Bản danh mục GitHub bị lỗi cấu trúc, không tự ghi đè.');
- return {...data,sha:item.sha};
+async function githubCatalogRequest(path, query, accept = 'application/vnd.github+json') {
+ const { token, repo } = githubSettings();
+ const url = new URL('https://api.github.com/repos/' + repo + '/' + path);
+ url.search = new URLSearchParams(query);
+ return fetch(url, {
+  cache: 'no-store',
+  headers: {
+   Authorization: 'Bearer ' + token, Accept: accept, 'X-GitHub-Api-Version': '2022-11-28',
+   'User-Agent': 'TTHC-Muong-Lay-Sync'
+  }
+ });
+}
+
+export async function listCatalogRevisions(page, anchor) {
+ const { branch } = githubSettings();
+ const response = await githubCatalogRequest('commits', { path: LIVE_PATH, sha: anchor || branch, per_page: 12, page });
+ if (!response.ok) throw new Error('Không đọc được lịch sử danh mục (HTTP ' + response.status + ').');
+ const revisions = (await response.json()).map(item => ({ id: item.sha, date: item.commit.committer.date }));
+ return { revisions, hasMore: /rel="next"/.test(response.headers.get('link') || '') };
+}
+
+export async function readSnapshot(ref = githubSettings().branch) {
+ const path = 'contents/' + LIVE_PATH;
+ const response = await githubCatalogRequest(path, { ref }, 'application/vnd.github.object+json');
+ if (response.status === 404) return null;
+ if (!response.ok) throw new Error('Không đọc được bộ danh mục lưu trên GitHub (HTTP ' + response.status + ').');
+ const item = await response.json();
+ let data;
+ if (item.encoding === 'base64') {
+  data = JSON.parse(Buffer.from(item.content, 'base64').toString('utf8'));
+ } else {
+  const raw = await githubCatalogRequest(path, { ref }, 'application/vnd.github.raw+json');
+  if (!raw.ok) throw new Error('Không đọc được nội dung danh mục (HTTP ' + raw.status + ').');
+  data = await raw.json();
+ }
+ if (Array.isArray(data)) return { sha: item.sha, procedures: data, meta: { ok: true, total: data.length, mode: 'legacy' } };
+ if (!data || !Array.isArray(data.procedures)) throw new Error('Bản danh mục GitHub bị lỗi cấu trúc, không tự ghi đè.');
+ return { ...data, sha: item.sha };
 }
 function key(v){return norm(v).replace(/[^a-z0-9]+/g,'')}
 function first(obj,aliases){const ks=Object.keys(obj||{});const wanted=aliases.map(key);const k=ks.find(x=>wanted.includes(key(x)));return k===undefined?'':obj[k]}

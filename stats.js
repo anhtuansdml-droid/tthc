@@ -1,144 +1,251 @@
 (() => {
-  function initStats() {
-    const statsBtn = document.getElementById('statsBtn');
-    const statsModal = document.getElementById('statsModal');
-    const statsClose = document.getElementById('statsClose');
-    const statsBody = document.getElementById('statsBody');
-    if (!statsBtn || !statsModal || !statsBody) return;
-    if (statsBtn.dataset.statsBound === '1') return;
-    statsBtn.dataset.statsBound = '1';
+  const trigger = document.getElementById('statsBtn');
+  const modal = document.getElementById('statsModal');
+  if (!trigger || !modal) return;
 
-    const fmt = value => Number(value || 0).toLocaleString('vi-VN');
-    const esc = value => { const d = document.createElement('div'); d.textContent = String(value ?? ''); return d.innerHTML; };
+  const close = document.getElementById('statsClose');
+  const catalogTab = document.getElementById('statsCatalogTab');
+  const visitsTab = document.getElementById('statsVisitsTab');
+  const body = document.getElementById('statsBody');
+  const categories = {
+    added: 'Thêm mới',
+    changed: 'Sửa đổi',
+    repealed: 'Bãi bỏ',
+    removed: 'Không còn niêm yết'
+  };
+  const number = new Intl.NumberFormat('vi-VN');
+  const date = new Intl.DateTimeFormat('vi-VN', {
+    dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh'
+  });
+  const fmt = value => number.format(value ?? 0);
+  const time = value => value && Number.isFinite(Date.parse(value)) ? date.format(new Date(value)) : 'Chưa có';
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+  const normalize = value => String(value).normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
+  const perPage = 20;
 
-    async function fetchStats(refresh = false) {
-      const url = `/api/dieuphoi-tthc?refresh=${refresh ? 'true' : 'false'}&v=${Date.now()}`;
-      const r = await fetch(url, { cache: 'no-store' });
-      let body = {};
-      try { body = await r.json(); } catch (_) {}
-      if (!r.ok || !body.ok) throw new Error(body.message || `Google Sheets HTTP ${r.status}`);
-      return body;
-    }
+  let request;
+  let mode;
+  let history;
+  let traffic;
+  let filter = 'all';
+  let search = '';
+  let resultPage = 1;
 
-    async function fetchVisits() {
-      const r = await fetch(`/api/visits?v=${Date.now()}`, { cache: 'no-store' });
-      let body = {};
-      try { body = await r.json(); } catch (_) {}
-      if (!r.ok || body.ok === false) throw new Error(body.message || `Thống kê truy cập HTTP ${r.status}`);
-      return body;
-    }
-
-    function card(icon, title, value, cls, sub = '') {
-      const display = typeof value === 'number' ? fmt(value) : value;
-      return `<div class="source-stat-card ${cls || ''}"><div class="source-stat-head"><span class="source-dot"></span><span>${title}</span></div><div class="source-stat-number">${display}</div>${sub ? `<div class="source-stat-sub">${sub}</div>` : ''}<span class="source-stat-watermark">${icon}</span></div>`;
-    }
-
-    function renderVisits(visits) {
-      const daily = Array.isArray(visits?.daily) ? visits.daily : [];
-      const rows = daily.slice().reverse().map(item => `
-        <div class="visit-day-row"><span>${esc(item.date)}</span><strong>${fmt(item.count)}</strong></div>
-      `).join('');
-      return `
-        <div class="visit-stats-panel">
-          <div class="visit-stats-head">
-            <div><span class="visit-icon">◉</span><strong>THỐNG KÊ LƯỢT TRUY CẬP</strong><small>Số lượt truy cập theo phiên trình duyệt · múi giờ Việt Nam</small></div>
-            <span class="visit-updated">Cập nhật: ${esc(visits?.updatedAt ? new Date(visits.updatedAt).toLocaleString('vi-VN') : 'vừa xong')}</span>
-          </div>
-          <div class="visit-summary-grid">
-            ${card('◷','HÔM NAY',visits?.today,'visit-today')}
-            ${card('↶','HÔM QUA',visits?.yesterday,'visit-yesterday')}
-            ${card('7','7 NGÀY GẦN NHẤT',visits?.last7,'visit-7d')}
-            ${card('∑','TỔNG LƯỢT TRUY CẬP',visits?.total,'visit-total')}
-          </div>
-          <div class="visit-history">
-            <div class="visit-history-title">LƯỢT TRUY CẬP 30 NGÀY GẦN NHẤT</div>
-            <div class="visit-day-list">${rows || '<div class="visit-empty">Chưa có dữ liệu truy cập.</div>'}</div>
-          </div>
-        </div>`;
-    }
-
-    async function render(data) {
-      const updated = data.fetchedAt ? new Date(data.fetchedAt) : new Date();
-      const updatedText = Number.isNaN(updated.getTime()) ? 'Đang cập nhật' : updated.toLocaleString('vi-VN');
-      let visitsHtml = '<div class="visit-stats-panel visit-loading-inline">Đang tải thống kê lượt truy cập...</div>';
-      try { visitsHtml = renderVisits(await fetchVisits()); }
-      catch (err) { visitsHtml = `<div class="visit-stats-panel visit-error-inline">Không tải được thống kê lượt truy cập: ${esc(err?.message || 'Lỗi không xác định')}</div>`; }
-
-      statsBody.innerHTML = `
-        <div class="source-stats-toolbar">
-          <div class="source-stats-title"><span class="source-red-icon">▰</span><div><strong>THỐNG KÊ TTHC MƯỜNG LAY</strong><small>(Đồng bộ lúc ${esc(updatedText)})</small></div></div>
-          <button id="statsSyncBtn" class="stats-sync-btn" type="button">↻ &nbsp;LÀM MỚI THỐNG KÊ</button>
-        </div>
-
-        <div class="source-summary-grid">
-          ${card('▱','TỔNG SỐ TTHC MƯỜNG LAY',data.total,'neutral','Dữ liệu lấy trực tiếp từ Google Sheets')}
-          ${card('⌂','TTHC CÓ CẤP XÃ',data.commune,'green')}
-          ${card('▦','TTHC CÓ CẤP TỈNH',data.province,'blue')}
-        </div>
-
-        <div class="source-section-heading"><span>▣</span><strong>DỊCH VỤ CÔNG</strong><div class="source-filters"><span>Google Sheets</span><span>Mã cơ quan H18.111</span></div></div>
-        <div class="source-dvc-panel" style="margin-top:0">
-          <div class="source-dvc-head"><div><span class="source-blue-icon">◔</span><strong>THỐNG KÊ DỊCH VỤ CÔNG MƯỜNG LAY</strong><small>Đồng bộ trực tiếp từ nguồn CSV</small></div></div>
-          <div class="source-dvc-grid">
-            ${card('▱','TỔNG SỐ DVC',data.dvcTotal,'orange')}
-            ${card('▥','DVC CẤP TỈNH / CẤP XÃ',`${fmt(data.dvcProvince)} / ${fmt(data.dvcCommune)}`,'gold','TTHC có phạm vi thực hiện tương ứng')}
-            <div class="source-stat-card green split-card"><div class="source-stat-head"><span class="source-dot"></span><span>TOÀN TRÌNH / MỘT PHẦN</span></div><div class="source-split-number"><b>${fmt(data.full)}</b><i>/</i><b>${fmt(data.partial)}</b></div><span class="source-stat-watermark">↯</span></div>
-          </div>
-        </div>
-
-        ${visitsHtml}
-        <div class="source-data-note"><strong>Nguồn:</strong> Google Sheets · <b>${fmt(data.total)} TTHC Mường Lay</b> · <span>Danh mục kiểm tra mỗi sáng</span></div>`;
-
-      document.getElementById('statsSyncBtn')?.addEventListener('click', async () => {
-        const btn = document.getElementById('statsSyncBtn');
-        if (btn) { btn.disabled = true; btn.textContent = '⟳  ĐANG ĐỒNG BỘ...'; }
-        showLoading('Đang lấy dữ liệu mới nhất từ Google Sheets...');
-        try {
-          const data = await fetchStats(true);
-          await render(data);
-          if (typeof window.syncTthcFromDieuPhoi === 'function') {
-            await window.syncTthcFromDieuPhoi().catch(() => {});
-            setTimeout(() => location.reload(), 150);
-          }
-        } catch (err) {
-          showError(err);
-        }
-      });
-    }
-
-    function showLoading(text='Đang lấy dữ liệu thống kê từ Google Sheets...') {
-      statsBody.innerHTML = `<div class="stats-loading"><div class="stats-spinner"></div><strong>${text}</strong><span>Hệ thống đang đọc trực tiếp dữ liệu CSV nguồn</span></div>`;
-    }
-    function showError(error) {
-      statsBody.innerHTML = `<div class="stats-error"><strong>Không lấy được dữ liệu từ Google Sheets.</strong><span>${esc(error?.message || 'Lỗi không xác định')}</span><button id="statsRetry">↻ THỬ LẠI</button></div>`;
-      document.getElementById('statsRetry')?.addEventListener('click', openStats);
-    }
-    async function openStats(e) {
-      e?.preventDefault(); e?.stopPropagation();
-      statsModal.classList.add('show');
-      statsModal.setAttribute('aria-hidden','false');
-      document.body.classList.add('stats-open');
-      showLoading();
-      try { await render(await fetchStats(false)); } catch (err) { showError(err); }
-    }
-    function closeStats() { statsModal.classList.remove('show'); statsModal.setAttribute('aria-hidden','true'); document.body.classList.remove('stats-open'); }
-
-    statsBtn.addEventListener('click', openStats);
-    statsClose?.addEventListener('click', closeStats);
-    statsModal.addEventListener('click', e => { if (e.target === statsModal) closeStats(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && statsModal.classList.contains('show')) closeStats(); });
+  function metric(label, value, style = '') {
+    return `<div class="stats-metric ${style}"><span>${label}</span><strong>${value == null ? '—' : fmt(value)}</strong></div>`;
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initStats, {once:true}); else initStats();
+  async function data(url, signal) {
+    const response = await fetch(url, { signal });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) throw new Error(payload.message || 'Không tải được dữ liệu.');
+    return payload;
+  }
 
-  // Load the extension status checker after the page UI is ready.
-  const loadExtensionChecker = () => {
-    if (document.getElementById('tthc-extension-checker-script')) return;
-    const s = document.createElement('script');
-    s.id = 'tthc-extension-checker-script';
-    s.src = `/extension-check.js?v=20261023-01`;
-    s.defer = true;
-    document.head.appendChild(s);
+  async function load(view, options = {}) {
+    request?.abort();
+    const controller = new AbortController();
+    request = controller;
+    mode = view;
+    catalogTab.setAttribute('aria-pressed', String(view === 'catalog'));
+    visitsTab.setAttribute('aria-pressed', String(view === 'visits'));
+    body.setAttribute('aria-busy', 'true');
+    body.innerHTML = '<p class="stats-message" role="status">Đang tải thống kê…</p>';
+
+    try {
+      if (view === 'visits') {
+        if (window.tthcVisitRecorded) await window.tthcVisitRecorded;
+        const stats = await data('/api/visits', controller.signal);
+        if (controller.signal.aborted) return;
+        traffic = stats;
+        renderTraffic();
+      } else {
+        const params = new URLSearchParams({ view: 'statistics', ...options });
+        const stats = await data('/api/dieuphoi-tthc?' + params, controller.signal);
+        if (controller.signal.aborted) return;
+        history = stats;
+        filter = 'all';
+        search = '';
+        resultPage = 1;
+        renderHistory();
+        if (options.revision || options.page) document.getElementById('statsRevision').focus({ preventScroll: true });
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      body.innerHTML = `<div class="stats-message" role="status"><h3>${view === 'visits' ? 'Chưa có số liệu truy cập' : 'Chưa tải được lịch sử danh mục'}</h3><p>${escape(error.message)}</p><button class="stats-action" type="button" id="statsRetry">Thử lại</button></div>`;
+      document.getElementById('statsRetry').onclick = () => load(view, options);
+    } finally {
+      if (!controller.signal.aborted) body.removeAttribute('aria-busy');
+    }
+  }
+
+  function renderHistory() {
+    const { selected, revisions, page, hasMore, anchor } = history;
+    const { stats, groups, previous } = selected;
+    const totalChanges = Object.values(groups ?? {}).reduce((sum, group) => sum + group.length, 0);
+    body.innerHTML = `
+      <div class="stats-toolbar">
+        <div class="stats-period">
+          <label for="statsRevision">Kỳ cập nhật danh mục</label>
+          <select id="statsRevision">${revisions.map(item => `<option value="${escape(item.id)}" ${item.id === selected.id ? 'selected' : ''}>${escape(time(item.date))}</option>`).join('')}</select>
+          ${page > 1 ? '<button class="stats-action" id="statsNewer" type="button">Kỳ gần hơn</button>' : ''}
+          ${hasMore ? '<button class="stats-action" id="statsOlder" type="button">Kỳ cũ hơn</button>' : ''}
+        </div>
+        <button class="stats-action" id="statsRefresh" type="button">Xem kỳ mới nhất</button>
+      </div>
+      <p class="stats-note">${selected.source ? escape(selected.source) + ' · ' : ''}Danh mục lưu lúc ${escape(time(selected.date))}${previous ? ' · So với mốc ' + escape(time(previous.date)) : ''}</p>
+
+      <div class="stats-metrics stats-overview">
+        ${metric('Tổng thủ tục', stats.total, 'stats-primary')}
+        ${metric('Toàn trình', stats.full)}
+        ${metric('Một phần', stats.partial)}
+        ${metric('Đang thử nghiệm', stats.testing)}
+      </div>
+
+      <section class="stats-records" aria-labelledby="statsChangesTitle">
+        <div class="stats-section-head"><h3 id="statsChangesTitle">Thay đổi danh mục</h3>
+          ${totalChanges ? '<button class="stats-action" id="statsExport" type="button">Tải CSV</button>' : ''}</div>
+        <div class="stats-metrics">${Object.entries(categories).map(([key, label]) => metric(label, groups?.[key].length, 'stats-' + key)).join('')}</div>
+        ${groups ? `<p class="stats-note">Mục sửa đổi ghi các trường dữ liệu niêm yết đã thay đổi. Mục bãi bỏ cần có trạng thái bãi bỏ từ nguồn. Các mã biến mất được ghi ở mục Không còn niêm yết.</p>` : ''}
+        ${totalChanges ? `
+          <div class="stats-filters">
+            <label>Nhóm thay đổi<select id="statsFilter"><option value="all">Tất cả (${fmt(totalChanges)})</option>${Object.entries(categories).map(([key, label]) => `<option value="${key}">${label} (${fmt(groups[key].length)})</option>`).join('')}</select></label>
+            <label>Tìm thủ tục<input id="statsSearch" type="search" placeholder="Nhập mã, tên hoặc lĩnh vực"></label>
+          </div>
+          <div id="statsResults"></div>`
+          : `<p class="stats-note">${groups ? 'Kỳ này không phát sinh thay đổi ở các trường theo dõi.' : 'Đây là danh mục lưu sớm nhất. Chưa có bản trước đó để đối chiếu.'}</p>`}
+      </section>`;
+
+    document.getElementById('statsRevision').onchange = event => load('catalog', { anchor, page, revision: event.target.value });
+    document.getElementById('statsRefresh').onclick = () => load('catalog');
+    document.getElementById('statsNewer')?.addEventListener('click', () => load('catalog', { anchor, page: page - 1 }));
+    document.getElementById('statsOlder')?.addEventListener('click', () => load('catalog', { anchor, page: page + 1 }));
+    if (!totalChanges) return;
+
+    document.getElementById('statsFilter').onchange = event => {
+      filter = event.target.value;
+      resultPage = 1;
+      renderRows();
+    };
+    document.getElementById('statsSearch').oninput = event => {
+      search = normalize(event.target.value.trim());
+      resultPage = 1;
+      renderRows();
+    };
+    document.getElementById('statsExport').onclick = exportChanges;
+    renderRows();
+  }
+
+  function visibleRows() {
+    return Object.entries(history.selected.groups).flatMap(([category, items]) =>
+      filter === 'all' || category === filter ? items
+        .filter(item => normalize([item.code, item.name, item.field].join(' ')).includes(search))
+        .map(item => ({ ...item, category })) : []
+    );
+  }
+
+  function renderRows() {
+    const rows = visibleRows();
+    const start = (resultPage - 1) * perPage;
+    const container = document.getElementById('statsResults');
+    document.getElementById('statsExport').disabled = !rows.length;
+    container.innerHTML = rows.length ? `
+      <div class="stats-list">${rows.slice(start, start + perPage).map(item => {
+        const summary = `<span class="stats-row-main"><strong>${escape(item.name)}</strong><small>${escape(item.code)} · ${escape(item.field || 'Chưa xác định lĩnh vực')}${item.status ? ' · ' + escape(item.status) : ''}</small></span><span class="stats-tag stats-${item.category}">${categories[item.category]}</span>`;
+        return item.changes ? `
+          <details class="stats-row"><summary>${summary}</summary>
+            <dl class="stats-comparison">${item.changes.map(change => `
+              <div><dt>${escape(change.label)}</dt><dd><span><b>Trước</b> ${escape(change.from || 'Chưa có')}</span><span><b>Sau</b> ${escape(change.to || 'Chưa có')}</span></dd></div>`).join('')}
+            </dl>
+          </details>` : `<div class="stats-row stats-row-static">${summary}</div>`;
+      }).join('')}</div>
+      <div class="stats-pagination"><span role="status">${fmt(start + 1)}–${fmt(Math.min(start + perPage, rows.length))} / ${fmt(rows.length)} thủ tục</span>
+        <div><button class="stats-action" id="statsPrev" type="button" ${start === 0 ? 'disabled' : ''}>Trang trước</button>
+        <button class="stats-action" id="statsNext" type="button" ${start + perPage >= rows.length ? 'disabled' : ''}>Trang sau</button></div>
+      </div>` : '<p class="stats-note" role="status">Không tìm thấy thủ tục phù hợp.</p>';
+
+    for (const [id, step] of [['statsPrev', -1], ['statsNext', 1]]) {
+      document.getElementById(id)?.addEventListener('click', () => {
+        resultPage += step;
+        renderRows();
+        const next = document.getElementById(id);
+        (next?.disabled ? document.querySelector('.stats-pagination button:not(:disabled)') : next)?.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  function exportChanges() {
+    const cell = value => {
+      const text = String(value ?? '');
+      return '"' + (/^[\s]*[=+@-]|^[\t\r\n]/.test(text) ? "'" : '') + text.replace(/"/g, '""') + '"';
+    };
+    const rows = visibleRows().flatMap(item => (item.changes || [{}]).map(change => [
+      time(history.selected.date), categories[item.category], item.code, item.name, item.field,
+      item.status, change.label, change.from, change.to
+    ]));
+    const headers = ['Kỳ cập nhật', 'Nhóm', 'Mã TTHC', 'Tên TTHC', 'Lĩnh vực', 'Trạng thái', 'Nội dung', 'Trước', 'Sau'];
+    const csv = '\uFEFF' + [headers, ...rows].map(row => row.map(cell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'Bien_dong_TTHC_Muong_Lay_' + history.selected.id.slice(0, 8) + '.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function renderTraffic() {
+    const { today, yesterday, last7, last30, total, daily, updatedAt } = traffic;
+    const max = Math.max(1, ...daily.map(item => item.count));
+    body.innerHTML = `
+      <div class="stats-section-head"><h3>Lượt truy cập website</h3><button class="stats-action" id="statsVisitsRefresh" type="button">Làm mới</button></div>
+      <p class="stats-note">Ghi nhận theo phiên trình duyệt, tính theo giờ Việt Nam. Cập nhật ${escape(time(updatedAt))}.</p>
+      <div class="stats-metrics stats-traffic">
+        ${metric('Hôm nay', today, 'stats-primary')}${metric('Hôm qua', yesterday)}
+        ${metric('7 ngày gần nhất', last7)}${metric('30 ngày gần nhất', last30)}${metric('Tổng lượt', total)}
+      </div>
+      <section class="stats-records">
+        <h3>Lượt truy cập 30 ngày gần nhất</h3>
+        <div class="stats-chart" aria-hidden="true">${daily.map(item => `<div title="${escape(item.date)} · ${fmt(item.count)} lượt"><span style="height:${Math.max(2, item.count / max * 100)}%"></span></div>`).join('')}</div>
+        <details class="stats-daily"><summary>Xem số liệu theo ngày</summary>
+          <table><thead><tr><th scope="col">Ngày</th><th scope="col">Lượt truy cập</th></tr></thead>
+          <tbody>${[...daily].reverse().map(item => `<tr><td>${escape(item.date.split('-').reverse().join('/'))}</td><td>${fmt(item.count)}</td></tr>`).join('')}</tbody></table>
+        </details>
+      </section>`;
+    document.getElementById('statsVisitsRefresh').onclick = () => load('visits');
+  }
+
+  function dismiss() {
+    request?.abort();
+    modal.classList.remove('show');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('stats-open');
+    trigger.focus();
+  }
+
+  trigger.onclick = () => {
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('stats-open');
+    modal.scrollTop = 0;
+    close.focus({ preventScroll: true });
+    load('catalog');
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadExtensionChecker, {once:true}); else loadExtensionChecker();
+  catalogTab.onclick = () => { if (mode !== 'catalog') load('catalog'); };
+  visitsTab.onclick = () => { if (mode !== 'visits') load('visits'); };
+  close.onclick = dismiss;
+  modal.addEventListener('click', event => { if (event.target === modal) dismiss(); });
+  modal.addEventListener('keydown', event => {
+    if (event.key === 'Escape') dismiss();
+    if (event.key !== 'Tab') return;
+    const focusable = [...modal.querySelectorAll('button:not(:disabled), input, select, summary')]
+      .filter(element => element.getClientRects().length);
+    const target = event.shiftKey ? focusable[focusable.length - 1] : focusable[0];
+    const boundary = event.shiftKey ? focusable[0] : focusable[focusable.length - 1];
+    if (document.activeElement === boundary && target) {
+      event.preventDefault();
+      target.focus();
+    }
+  });
 })();

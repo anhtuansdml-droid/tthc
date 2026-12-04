@@ -1,88 +1,102 @@
-import { put, list } from '@vercel/blob';
+import { BlobNotFoundError, BlobPreconditionFailedError, BlobStoreSuspendedError, head, put } from '@vercel/blob';
 
 const FILE = 'analytics/visits.json';
-const TZ = 'Asia/Ho_Chi_Minh';
+const formatDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+const dateKey = date => formatDay.format(date);
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-function todayKey(){
-  const parts = new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
-  const get = type => parts.find(x=>x.type===type)?.value || '';
-  return `${get('year')}-${get('month')}-${get('day')}`;
-}
-
-async function readData(){
-  try{
-    const result = await list({prefix:FILE,limit:20});
-    const blob = (result.blobs||[]).find(x=>x.pathname===FILE && x.url);
-    if(blob?.url){
-      const r = await fetch(blob.url+'?v='+Date.now(),{cache:'no-store'});
-      if(r.ok) return await r.json();
+function clean(data) {
+  if (!data?.days || typeof data.days !== 'object' || Array.isArray(data.days)) {
+    throw new Error('Dữ liệu truy cập sai định dạng.');
+  }
+  const days = {};
+  for (const [key, value] of Object.entries(data.days)) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(key) && Number.isSafeInteger(Number(value)) && Number(value) >= 0) {
+      days[key] = Number(value);
     }
-  }catch(_){ }
-  return {days:{},updatedAt:null};
-}
-
-async function saveData(data){
-  return put(FILE,JSON.stringify(data,null,2)+'\n',{
-    access:'public',
-    addRandomSuffix:false,
-    allowOverwrite:true,
-    contentType:'application/json; charset=utf-8',
-    cacheControlMaxAge:0
-  });
-}
-
-function clean(data){
-  const days={};
-  for(const [key,value] of Object.entries(data?.days||{})){
-    if(/^\d{4}-\d{2}-\d{2}$/.test(key)) days[key]=Math.max(0,Number(value)||0);
   }
-  return {days,updatedAt:data?.updatedAt||null};
+  return { days, updatedAt: data.updatedAt || null };
 }
 
-function summary(data){
-  const days=data.days||{};
-  const now=new Date();
-  const keys=[];
-  for(let i=0;i<30;i++){
-    const d=new Date(now.getTime()-i*86400000);
-    const parts=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);
-    const get=t=>parts.find(x=>x.type===t)?.value||'';
-    keys.push(`${get('year')}-${get('month')}-${get('day')}`);
+async function readData() {
+  let blob;
+  try {
+    blob = await head(FILE, { abortSignal: AbortSignal.timeout(4500) });
+  } catch (error) {
+    if (error instanceof BlobNotFoundError) return { data: { days: {}, updatedAt: null } };
+    throw error;
   }
-  const today=keys[0], yesterday=keys[1];
-  const total=Object.values(days).reduce((a,b)=>a+(Number(b)||0),0);
-  const last7=keys.slice(0,7).reduce((a,k)=>a+(Number(days[k])||0),0);
-  const last30=keys.reduce((a,k)=>a+(Number(days[k])||0),0);
+
+  const url = new URL(blob.url);
+  url.searchParams.set('v', blob.etag);
+  const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4500) });
+  if (!response.ok) throw new Error('Không đọc được tệp truy cập.');
+  if (response.headers.get('etag') !== blob.etag) throw new BlobPreconditionFailedError();
+  return { data: clean(await response.json()), etag: blob.etag };
+}
+
+async function recordVisit() {
+  const key = dateKey(new Date());
+  for (let attempt = 0; attempt < 5; attempt++) {
+    let existing;
+    try {
+      existing = await readData();
+      const { data, etag } = existing;
+      data.days[key] = (data.days[key] || 0) + 1;
+      data.updatedAt = new Date().toISOString();
+      await put(FILE, JSON.stringify(data), {
+        access: 'public',
+        addRandomSuffix: false,
+        allowOverwrite: Boolean(etag),
+        ...etag && { ifMatch: etag },
+        contentType: 'application/json; charset=utf-8',
+        abortSignal: AbortSignal.timeout(4500)
+      });
+      return data.days[key];
+    } catch (error) {
+      const existingFile = existing && !existing.etag && /already exists/i.test(error.message);
+      if ((!existingFile && !(error instanceof BlobPreconditionFailedError)) || attempt === 4) throw error;
+      await pause(30 * 2 ** attempt + Math.random() * 30);
+    }
+  }
+}
+
+function summary({ days, updatedAt }) {
+  const now = Date.now();
+  const keys = Array.from({ length: 30 }, (_, index) => dateKey(new Date(now - index * 86400000)));
+  const sum = values => values.reduce((total, value) => total + value, 0);
+  const counts = keys.map(date => Number(days[date]) || 0);
   return {
-    ok:true,
-    today:days[today]||0,
-    yesterday:days[yesterday]||0,
-    last7,
-    last30,
-    total,
-    daily:keys.reverse().map(date=>({date,count:Number(days[date])||0})),
-    updatedAt:data.updatedAt||null
+    ok: true,
+    today: counts[0],
+    yesterday: counts[1],
+    last7: sum(counts.slice(0, 7)),
+    last30: sum(counts),
+    total: sum(Object.values(days)),
+    daily: keys.map((date, index) => ({ date, count: counts[index] })).reverse(),
+    updatedAt
   };
 }
 
-export default async function handler(req,res){
-  res.setHeader('Cache-Control','no-store, max-age=0');
-  res.setHeader('Access-Control-Allow-Origin','*');
-  res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers','Content-Type');
-  if(req.method==='OPTIONS') return res.status(204).end();
-  try{
-    if(req.method==='GET') return res.status(200).json(summary(clean(await readData())));
-    if(req.method!=='POST') return res.status(405).json({ok:false,message:'Method không được hỗ trợ.'});
-
-    const data=clean(await readData());
-    const key=todayKey();
-    data.days[key]=(data.days[key]||0)+1;
-    data.updatedAt=new Date().toISOString();
-    await saveData(data);
-    return res.status(200).json({ok:true,today:data.days[key]});
-  }catch(e){
-    console.error('VISITS_API_ERROR',e);
-    return res.status(500).json({ok:false,message:e?.message||'Không thể cập nhật thống kê.'});
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  try {
+    if (req.method === 'GET') {
+      const totals = summary((await readData()).data);
+      res.setHeader('Vercel-CDN-Cache-Control', 'max-age=30');
+      return res.status(200).json(totals);
+    }
+    if (req.method !== 'POST') return res.status(405).json({ ok: false, message: 'Phương thức không được hỗ trợ.' });
+    if (req.headers?.['sec-fetch-site'] === 'cross-site') return res.status(403).json({ ok: false });
+    const today = await recordVisit();
+    return res.status(200).json({ ok: true, today });
+  } catch (error) {
+    console.error('VISITS_API_ERROR', error);
+    const message = error instanceof BlobStoreSuspendedError
+      ? 'Kho số liệu lượt truy cập đang tạm dừng do vượt hạn mức.'
+      : 'Kho số liệu lượt truy cập hiện chưa phản hồi.';
+    return res.status(503).json({ ok: false, message });
   }
 }

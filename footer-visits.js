@@ -18,7 +18,7 @@
     `;
     footer.prepend(box);
 
-    fetch('/api/visits?v=' + Date.now(), { cache: 'no-store' })
+    Promise.resolve(window.tthcVisitRecorded).then(() => fetch('/api/visits', { cache: 'no-store' }))
       .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
       .then(data => {
         if (!data || data.ok === false) return;
