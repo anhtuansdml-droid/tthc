@@ -9,6 +9,13 @@
 
   const API='/api/chat';
   const recentQuestions = [];
+  const followUpQuestions = [
+    ['Giấy tờ', 'Cần những giấy tờ gì?'],
+    ['Thời hạn', 'Bao lâu có kết quả?'],
+    ['Phí, lệ phí', 'Phí, lệ phí là bao nhiêu?'],
+    ['Cách nộp', 'Nộp ở đâu?']
+  ];
+  let currentProcedureCode = '';
   let procedures = [], dragMoved = false;
   const groups=[
     {words:['khai sinh','mới sinh','sinh con','đẻ','trẻ sơ sinh'],terms:['khai sinh','trẻ em']},
@@ -43,7 +50,16 @@
     };
   }
 
-  function addMessage(text, who = 'bot', results = [], mode = '') {
+  function questionButton(label, question, code) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tthc-suggest';
+    button.textContent = label;
+    button.addEventListener('click', () => ask(question, code));
+    return button;
+  }
+
+  function addMessage(text, who = 'bot', results = [], mode = '', topicCode = '', showFeesLink = false) {
     const box=document.createElement('div');
     box.className='tthc-msg '+who;
     box.textContent=text;
@@ -52,6 +68,15 @@
       source.className = 'tthc-msg-source';
       source.textContent = mode === 'openai' ? 'Trả lời bằng OpenAI' : 'Tra cứu danh mục TTHC';
       box.appendChild(source);
+    }
+    if (showFeesLink) {
+      const fees = document.createElement('a');
+      fees.className = 'tthc-chat-fees';
+      fees.href = '/phi-le-phi.html';
+      fees.target = '_blank';
+      fees.rel = 'noopener';
+      fees.textContent = 'Xem bảng phí, lệ phí Mường Lay';
+      box.appendChild(fees);
     }
     if(results.length){
       const list=document.createElement('div');
@@ -70,9 +95,16 @@
           close.click();
           window.showDetail?.(item);
         };
+        if (!topicCode) card.appendChild(questionButton('Hỏi về hồ sơ', 'Cần những giấy tờ gì?', r.ma));
         list.appendChild(card);
       });
       box.appendChild(list);
+    }
+    if (topicCode) {
+      const followUps = document.createElement('div');
+      followUps.className = 'tthc-chat-followups';
+      for (const [label, question] of followUpQuestions) followUps.appendChild(questionButton(label, question, topicCode));
+      box.appendChild(followUps);
     }
     messages.appendChild(box);
     messages.scrollTop=messages.scrollHeight;
@@ -110,16 +142,19 @@
     }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,12).map(x=>x.p);
   }
 
-  async function askServer(q){
+  async function askServer(q, procedureCode){
     const response = await fetch(API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: q, previousQuestion: recentQuestions.join('\n').slice(-1000) }),
+      body: JSON.stringify({ message: q, procedureCode, previousQuestion: recentQuestions.join('\n').slice(-1000) }),
       signal: AbortSignal.timeout(20000)
     });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const data = await response.json();
-    return { text: data.message || '', results: Array.isArray(data.results) ? data.results : [], mode: data.mode };
+    return {
+      text: data.message || '', results: Array.isArray(data.results) ? data.results : [], mode: data.mode,
+      topicCode: data.topicCode || '', showFeesLink: data.showFeesLink === true
+    };
   }
 
   function fallback(q){
@@ -128,8 +163,8 @@
     return{text:'Tôi chưa xác định được thủ tục phù hợp. Anh/chị hãy nói rõ việc muốn làm, ví dụ: “đăng ký khai sinh cho con”, “mở hộ kinh doanh”, “sang tên sổ đỏ” hoặc “chứng thực giấy tờ”.',results:[]};
   }
 
-  async function ask(){
-    const q=input.value.trim();
+  async function ask(question = input.value, procedureCode = currentProcedureCode) {
+    const q = question.trim();
     if (!q || send.disabled) return;
     input.value='';
     addMessage(q,'user');
@@ -138,7 +173,7 @@
     const loading=addMessage('Đang xử lý câu hỏi…','bot');
     let out;
     try{
-      out=await askServer(q);
+      out=await askServer(q, procedureCode);
       if(!out.text)throw new Error('AI không trả lời');
     }catch(e){
       console.warn('AI server unavailable, fallback:',e);
@@ -148,7 +183,8 @@
     loading.remove();
     recentQuestions.push(q);
     if (recentQuestions.length > 2) recentQuestions.shift();
-    addMessage(out.text, 'bot', out.results, out.mode);
+    currentProcedureCode = out.topicCode || '';
+    addMessage(out.text, 'bot', out.results, out.mode, currentProcedureCode, out.showFeesLink);
     send.disabled=false;
     send.textContent='GỬI';
     if (panel.classList.contains('show')) input.focus();
@@ -222,7 +258,7 @@
     panel.classList.remove('show');
     assistantOpener?.focus({ preventScroll: true });
   };
-  send.onclick=ask;
+  send.onclick = () => ask();
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ask()}};
   document.querySelectorAll('.tthc-suggest').forEach(b=>b.addEventListener('click',()=>{input.value=b.dataset.q||b.textContent.trim();ask()}));
   window.addEventListener('resize', () => {
