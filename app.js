@@ -139,12 +139,46 @@ function getFieldNames(items=procedures) { return [...new Set(items.map(item=>it
 function getFieldsForDisplay(list) { return list.filter(item=>visibleFields.has(item.linhVuc||"Chưa xác định")); }
 function renderFields(list=filteredProcedures) {
   if (!fieldContainer) return;
-  const groups={};
-  getFieldsForDisplay(list).forEach(item=>{const field=item.linhVuc||"Chưa xác định";(groups[field] ||= []).push(item);});
-  const fields=Object.entries(groups).sort((a,b)=>a[0].localeCompare(b[0],"vi"));
-  if(!fields.length){fieldContainer.innerHTML='<div class="empty-state">Không có lĩnh vực nào đang được cấu hình hiển thị.</div>';return;}
-  fieldContainer.innerHTML=fields.map(([field,items])=>`<div class="field-card" data-field="${escapeHtml(field)}"><div class="field-name">${escapeHtml(field)}</div><div class="field-count">${items.length}</div><div class="field-agency" data-agency-kind="${getMainAgency(items).kind}" title="${escapeAttribute(getMainAgency(items).title)}">${escapeHtml(getMainAgency(items).text)}</div></div>`).join("");
-  document.querySelectorAll(".field-card").forEach(card=>card.addEventListener("click",()=>showFieldProcedures(card.dataset.field)));
+  const groups = new Map();
+  for (const item of getFieldsForDisplay(list)) {
+    const field = item.linhVuc || "Chưa xác định";
+    if (!groups.has(field)) groups.set(field, []);
+    groups.get(field).push(item);
+  }
+  const fields = [...groups].sort(([a], [b]) => a.localeCompare(b, "vi"));
+  if (!fields.length) {
+    fieldContainer.innerHTML = '<div class="empty-state">Không có lĩnh vực nào đang được cấu hình hiển thị.</div>';
+    return;
+  }
+  fieldContainer.innerHTML = fields.map(([field, items], index) => {
+    const agency = getMainAgency(items);
+    const agencyLabel = agency.kind === "lead" ? "Cơ quan chủ trì" : "Cơ quan thực hiện";
+    const preview = String(items.find(item => String(item.ten || "").trim())?.ten || "").trim();
+    const titleId = `catalog-field-title-${index}`;
+    return `<button type="button" class="catalog-field-card" data-field="${escapeAttribute(field)}"
+        aria-labelledby="${titleId} catalog-field-action-${index}"
+        aria-describedby="catalog-field-count-${index} catalog-field-agency-${index}">
+      <span class="catalog-field-header">
+        <span class="catalog-field-icon" aria-hidden="true"></span>
+        <span class="catalog-field-count" id="catalog-field-count-${index}">${items.length} thủ tục</span>
+      </span>
+      <span class="catalog-field-title" id="${titleId}">${escapeHtml(field)}</span>
+      <span class="catalog-field-agency" id="catalog-field-agency-${index}" title="${escapeAttribute(agency.title)}">
+        <span class="catalog-field-label">${agencyLabel}</span>
+        <span>${escapeHtml(agency.text)}</span>
+      </span>
+      ${preview ? `<span class="catalog-field-preview">
+        <span class="catalog-field-label">Thủ tục trong lĩnh vực</span>
+        <span class="catalog-field-preview-name" title="${escapeAttribute(preview)}">${escapeHtml(preview)}</span>
+      </span>` : ""}
+      <span class="catalog-field-action" id="catalog-field-action-${index}">
+        Xem thủ tục <span aria-hidden="true">→</span>
+      </span>
+    </button>`;
+  }).join("");
+  fieldContainer.querySelectorAll(".catalog-field-card").forEach(card => {
+    card.addEventListener("click", () => showFieldProcedures(card.dataset.field));
+  });
 }
 function getMainAgency(items) {
   const official = new Map();
@@ -171,12 +205,15 @@ function showFieldProcedures(field){
   document.querySelectorAll(".procedure-item").forEach(el=>el.addEventListener("click",()=>showDetail(items[Number(el.dataset.index)])));
 
   const back=document.getElementById("fieldBackBtn");
+  back?.focus();
   if(back) back.addEventListener("click",()=>{
     filteredProcedures=[...procedures];
     if(searchInput) searchInput.value="";
     if(title) title.textContent="DANH SÁCH LĨNH VỰC";
     renderFields();
-    window.scrollTo({top:document.querySelector(".main")?.offsetTop||0,behavior:"smooth"});
+    const card = [...fieldContainer.querySelectorAll(".catalog-field-card")]
+      .find(button => button.dataset.field === field);
+    card?.focus();
   });
 }
 function procedureHtml(item,index){const noOnlineService=isNoOnlineService(item);const s=normalize(item.mucDichVu);const type=s==="toan trinh"?"full":s==="mot phan"?"partial":"none";const label=noOnlineService?"CHƯA CUNG CẤP DỊCH VỤ CÔNG":(item.mucDichVu||"Chưa cập nhật");return `<div class="procedure-item" data-index="${index}"><div class="procedure-code">${escapeHtml(item.ma||"")}</div><div class="procedure-name">${escapeHtml(item.ten||"")}</div><div class="procedure-meta">${isTrialProcedure(item) ? '<span class="badge">Đang thử nghiệm</span>' : ""}<span class="badge ${type}">${escapeHtml(label)}</span><span class="badge">${escapeHtml(item.coQuanChuTri||item.coQuanThucHien||"Chưa có thông tin cơ quan")}</span></div></div>`;}

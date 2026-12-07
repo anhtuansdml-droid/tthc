@@ -1,0 +1,182 @@
+html body .main #fieldContainer.field-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 14px !important;
+}
+
+@media (min-width: 580px) {
+  html body .main #fieldContainer.field-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (min-width: 850px) {
+  html body .main #fieldContainer.field-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (min-width: 1100px) {
+  html body .main #fieldContainer.field-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (min-width: 1400px) {
+  html body .main #fieldContainer.field-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 17px !important;
+  }
+}
+
+.catalog-field-card {
+  --field-ink: #242b3a;
+  --field-muted: #535b6b;
+  --field-border: #e6d9d6;
+  --field-accent: #a11726;
+  --field-tint: #fff0eb;
+  --field-surface: #fff;
+  --field-agency-surface: #f5f6fa;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--field-border);
+  border-top: 3px solid #cea34a;
+  border-radius: 14px;
+  background: linear-gradient(155deg, var(--field-tint), var(--field-surface) 45%);
+  box-shadow: 0 4px 14px #3e1c2010;
+  color: var(--field-ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.catalog-field-header,
+.catalog-field-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.catalog-field-icon {
+  display: grid;
+  flex: 0 0 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--field-border);
+  border-radius: 10px;
+  background: var(--field-tint);
+  color: var(--field-accent);
+}
+
+.catalog-field-icon::before {
+  content: "";
+  width: 15px;
+  height: 18px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  background: repeating-linear-gradient(to bottom, currentColor 0 1px, transparent 1px 4px)
+    center 4px / 7px 9px no-repeat;
+}
+
+.catalog-field-count {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--field-tint);
+  color: var(--field-accent);
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.catalog-field-title {
+  display: block;
+  font-size: clamp(18px, 1.45vw, 21px);
+  font-weight: 700;
+  line-height: 1.18;
+}
+
+.catalog-field-title::first-letter {
+  text-transform: uppercase;
+}
+
+.catalog-field-agency,
+.catalog-field-preview {
+  display: grid;
+  gap: 3px;
+  font-size: 15px;
+  line-height: 1.28;
+}
+
+.catalog-field-agency {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--field-agency-surface);
+}
+
+.catalog-field-label {
+  color: var(--field-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.catalog-field-preview {
+  padding-inline: 2px;
+}
+
+.catalog-field-preview-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.catalog-field-action {
+  min-height: 42px;
+  margin-top: auto;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: linear-gradient(110deg, #a71023, #bc1b2c);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.catalog-field-action span { font-size: 20px; line-height: 1; }
+
+@media (hover: hover) and (pointer: fine) {
+  .catalog-field-card:hover {
+    transform: translateY(-3px);
+    border-color: #c99542;
+    box-shadow: 0 9px 22px #62172824;
+  }
+}
+
+.catalog-field-card:focus-visible {
+  outline: 3px solid #b2771e;
+  outline-offset: 3px;
+}
+
+body.dark .catalog-field-card {
+  --field-ink: #f0f3f8;
+  --field-muted: #c6cfdc;
+  --field-border: #655354;
+  --field-accent: #ffd2ae;
+  --field-tint: #403037;
+  --field-surface: #252c38;
+  --field-agency-surface: #333c4b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-field-card { transition: none; }
+  body .catalog-field-card:hover,
+  body .catalog-field-card:active { transform: none !important; }
+}
+
+#fieldContainer > .empty-state {
+  grid-column: 1 / -1;
+}
