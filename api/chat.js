@@ -122,8 +122,8 @@ function resultOf({ ma, ten, linhVuc, mucDichVu, trangThai, url, linkStatus, lin
   return { ma, ten, linhVuc, mucDichVu, trangThai, url, linkStatus, linkType };
 }
 
-async function askOpenAI(question, previous, candidates) {
-  const token = process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY;
+async function askOpenAI(question, previous, candidates, oidcToken) {
+  const token = oidcToken || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY;
   if (!token) {
     console.warn('OpenAI Gateway: thiếu xác thực cho máy chủ.');
     return null;
@@ -181,7 +181,9 @@ export default async function handler(req, res) {
     return res.status(413).json({ ok: false, message: `Vui lòng nhập tối đa ${MAX_QUESTION} ký tự.` });
   }
   const candidates = findCandidates(await latestCatalog(), question, previous);
-  const answer = await askOpenAI(question, previous, candidates).catch(error => {
+  const oidcHeader = req.headers?.['x-vercel-oidc-token'];
+  const oidcToken = typeof oidcHeader === 'string' ? oidcHeader : '';
+  const answer = await askOpenAI(question, previous, candidates, oidcToken).catch(error => {
     console.warn('OpenAI Gateway không phản hồi hợp lệ:', error.name);
     return null;
   });
