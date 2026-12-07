@@ -9,3 +9,15 @@
 @media(max-width:700px){.tthc-chat-launcher{right:12px;bottom:max(12px,env(safe-area-inset-bottom));padding:11px 15px;font-size:13px}.tthc-chat-panel{right:8px;bottom:8px;width:calc(100vw - 16px);height:calc(100dvh - 16px);max-height:none;border-radius:15px}.tthc-chat-head{min-height:58px;padding-left:13px}.tthc-chat-head strong{font-size:15px}.tthc-chat-messages{padding:11px}.tthc-msg{max-width:94%;font-size:14px}.tthc-chat-input-row{padding-bottom:max(9px,env(safe-area-inset-bottom))}}
 @media(max-width:480px){.tthc-chat-panel{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0;border-left:0;border-right:0}.tthc-chat-head{min-height:55px}.tthc-chat-messages{padding:10px}.tthc-suggest{font-size:11px;padding:7px 9px}.tthc-chat-support{font-size:10.5px}.tthc-detail{padding:8px 7px}.tthc-submit{font-size:10.5px}}
 @media(max-height:620px) and (orientation:landscape){.tthc-chat-panel{height:100dvh;width:min(620px,100vw);right:0;bottom:0;border-radius:0}.tthc-chat-messages{padding:8px}.tthc-chat-head{min-height:48px;padding:7px 10px}.tthc-chat-suggestions{padding:6px 8px}.tthc-chat-input-row{padding:6px 8px}.tthc-chat-support{display:none}}
+
+.tthc-msg-source {
+  display: block;
+  width: fit-content;
+  margin-top: 7px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f4f5f7;
+  color: #4d5766;
+  font-size: 11px;
+  font-weight: 700;
+}

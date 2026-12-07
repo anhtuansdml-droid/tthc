@@ -7,8 +7,9 @@
   const send=document.getElementById('tthcChatSend');
   if(!panel||!launcher||!messages||!input||!send)return;
 
-  const API='/api/chat-gemini';
-  let procedures=[],history=[],previousInteractionId='',dragMoved=false;
+  const API='/api/chat';
+  const recentQuestions = [];
+  let procedures = [], dragMoved = false;
   const groups=[
     {words:['khai sinh','mới sinh','sinh con','đẻ','trẻ sơ sinh'],terms:['khai sinh','trẻ em']},
     {words:['khai tử','người mất','qua đời','tử vong'],terms:['khai tử','tử']},
@@ -27,21 +28,48 @@
 
   const norm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[^a-z0-9.]+/g,' ').trim();
   const esc=v=>String(v??'').replace(/[&<>'\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','\"':'&quot;'}[c]));
-  const submitUrl=x=>{const u=String(x?.dvcqgId||x?.dvcqg_id||'').trim();if(!u)return '';return 'https://ndc.dichvucong.gov.vn/tim-kiem-thu-tuc-hanh-chinh?'+new URLSearchParams({formalityId:u,searchType:'PROVINCE',provinceCode:'11',wardCode:'03151',commune:'WARD',showAdvanced:'false',isProvince:'0',isMinistry:'0'}).toString()};
-  const searchUrl=x=>{const m=String(x?.ma||'').trim();return m?'https://ndc.dichvucong.gov.vn/tim-kiem-thu-tuc-hanh-chinh?keyword='+encodeURIComponent(m):'https://ndc.dichvucong.gov.vn/'};
+  function portalLink(item) {
+    if (item.linkStatus === 'khop' && item.linkType === 'nop_ho_so' && item.trangThai !== 'Đang thử nghiệm') {
+      try {
+        const url = new URL(item.url);
+        if (url.protocol === 'https:' && /(^|\.)dichvucong\.gov\.vn$/i.test(url.hostname)) {
+          return { url: url.href, label: 'Nộp hồ sơ trực tuyến' };
+        }
+      } catch (_) {}
+    }
+    return {
+      url: 'https://dichvucong.gov.vn/tim-kiem-thu-tuc-hanh-chinh?' + new URLSearchParams({ keyword: item.ma || '' }),
+      label: 'Tra cứu trên Cổng DVCQG'
+    };
+  }
 
-  function addMessage(text,who='bot',results=[]){
+  function addMessage(text, who = 'bot', results = [], mode = '') {
     const box=document.createElement('div');
     box.className='tthc-msg '+who;
     box.textContent=text;
+    if (mode) {
+      const source = document.createElement('small');
+      source.className = 'tthc-msg-source';
+      source.textContent = mode === 'openai' ? 'Trả lời bằng OpenAI' : 'Tra cứu danh mục TTHC';
+      box.appendChild(source);
+    }
     if(results.length){
       const list=document.createElement('div');
       list.className='tthc-results';
       results.slice(0,3).forEach(r=>{
         const card=document.createElement('div');
         card.className='tthc-result';
-        card.innerHTML='<b>'+esc(r.ten||'')+'</b><small>'+esc(r.ma||'')+' · '+esc(r.linhVuc||'')+' · '+esc(r.mucDichVu||'Chưa cập nhật')+(r.trangThai==='Đang thử nghiệm'?' · Đang thử nghiệm':'')+'</small><div class="tthc-result-actions"><a class="tthc-submit" href="'+esc(r.trangThai==='Đang thử nghiệm'?searchUrl(r):submitUrl(r)||searchUrl(r))+'" target="_blank" rel="noopener noreferrer">'+(r.trangThai==='Đang thử nghiệm'?'TRA CỨU':'➤ TRA CỨU / NỘP TRỰC TUYẾN')+'</a><button type="button" class="tthc-detail">XEM CHI TIẾT</button></div>';
-        card.querySelector('.tthc-detail').onclick=()=>{window.dispatchEvent(new CustomEvent('tthc:open',{detail:r.ma}));panel.classList.remove('show')};
+        const link = portalLink(r);
+        card.innerHTML = '<b>' + esc(r.ten || '') + '</b><small>'
+          + esc([r.ma, r.linhVuc, r.mucDichVu || 'Chưa cập nhật', r.trangThai === 'Đang thử nghiệm' ? r.trangThai : ''].filter(Boolean).join(' · '))
+          + '</small><div class="tthc-result-actions"><a class="tthc-submit" href="' + esc(link.url)
+          + '" target="_blank" rel="noopener noreferrer">' + link.label
+          + '</a><button type="button" class="tthc-detail">Xem chi tiết</button></div>';
+        card.querySelector('.tthc-detail').onclick = () => {
+          const item = (window.procedures || procedures).find(procedure => procedure.ma === r.ma) || r;
+          close.click();
+          window.showDetail?.(item);
+        };
         list.appendChild(card);
       });
       box.appendChild(list);
@@ -62,7 +90,11 @@
     for(const u of ['data/tthc-live.json','data/tthc_430_2026-10-20.json','data/tthc.json']){
       try{
         const r=await fetch(u,{cache:'no-store'});
-        if(r.ok){const d=await r.json();if(Array.isArray(d)&&d.length){procedures=d;return}}
+        if (r.ok) {
+          const data = await r.json();
+          const rows = Array.isArray(data) ? data : data.procedures;
+          if (Array.isArray(rows) && rows.length) { procedures = rows; return; }
+        }
       }catch(e){}
     }
   }
@@ -79,15 +111,15 @@
   }
 
   async function askServer(q){
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),20000);
-    try{
-      const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,history:history.slice(-6),previousInteractionId}),signal:controller.signal});
-      if(!r.ok)throw new Error('HTTP '+r.status);
-      const d=await r.json();
-      if(d.interactionId)previousInteractionId=d.interactionId;
-      return{text:d.message||d.answer||'',results:Array.isArray(d.results)?d.results:[]};
-    }finally{clearTimeout(timer)}
+    const response = await fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: q, previousQuestion: recentQuestions.join('\n').slice(-1000) }),
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const data = await response.json();
+    return { text: data.message || '', results: Array.isArray(data.results) ? data.results : [], mode: data.mode };
   }
 
   function fallback(q){
@@ -98,28 +130,28 @@
 
   async function ask(){
     const q=input.value.trim();
-    if(!q)return;
+    if (!q || send.disabled) return;
     input.value='';
     addMessage(q,'user');
     send.disabled=true;
     send.textContent='…';
-    const loading=addMessage('Đang tìm thủ tục phù hợp…','bot');
-    await loadData();
+    const loading=addMessage('Đang xử lý câu hỏi…','bot');
     let out;
     try{
       out=await askServer(q);
       if(!out.text)throw new Error('AI không trả lời');
     }catch(e){
       console.warn('AI server unavailable, fallback:',e);
-      out=fallback(q);
+      await loadData();
+      out = { ...fallback(q), mode: 'local' };
     }
     loading.remove();
-    history.push({role:'user',content:q});
-    history.push({role:'assistant',content:out.text});
-    addMessage(out.text,'bot',out.results);
+    recentQuestions.push(q);
+    if (recentQuestions.length > 2) recentQuestions.shift();
+    addMessage(out.text, 'bot', out.results, out.mode);
     send.disabled=false;
     send.textContent='GỬI';
-    input.focus();
+    if (panel.classList.contains('show')) input.focus();
   }
 
   function keepInViewport(){
@@ -200,6 +232,6 @@
   window.visualViewport?.addEventListener('resize', positionPanel);
   window.visualViewport?.addEventListener('scroll', positionPanel);
   if (window.innerWidth > 900) restoreLauncherPosition();
-  addMessage('Xin chào! 👋 Tôi là Trợ lý TTHC Mường Lay. Anh/chị chỉ cần nói việc mình muốn làm, không cần nhớ tên thủ tục. Tôi sẽ tìm các thủ tục phù hợp và đưa ra tối đa 3 lựa chọn để anh/chị xem.');
+  addMessage('Xin chào! 👋 Tôi là Trợ lý TTHC Mường Lay. Anh/chị cần làm thủ tục gì? Tôi có thể hướng dẫn tra cứu giấy tờ, thời hạn và cách nộp dựa trên danh mục đang niêm yết.');
   loadData();
 })();
