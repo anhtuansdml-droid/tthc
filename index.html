@@ -34,10 +34,65 @@
 <link rel="stylesheet" href="/muonglay-distinct.css?v=20261202-support">
 <link rel="stylesheet" href="/muonglay-mobile.css?v=20261202-01">
 <link rel="stylesheet" href="/catalog-field-cards.css?v=20261207">
+
+<style id="ml-nav-accent-colors">
+  html body nav.nav.nav--accented .home-btn { --nav-accent:#9b1c30; --nav-hover:#7c1525; --nav-ink:#ffffff; }
+  html body nav.nav.nav--accented .admin-link { --nav-accent:#263955; --nav-hover:#1b2a40; --nav-ink:#ffffff; }
+  html body nav.nav.nav--accented .config-btn { --nav-accent:#6733a0; --nav-hover:#4f257f; --nav-ink:#ffffff; }
+  html body nav.nav.nav--accented .pakn-btn { --nav-accent:#175aab; --nav-hover:#104583; --nav-ink:#ffffff; }
+  html body nav.nav.nav--accented .stats-btn { --nav-accent:#08696a; --nav-hover:#055556; --nav-ink:#ffffff; }
+  html body nav.nav.nav--accented .deep-refresh-btn { --nav-accent:#ffd16a; --nav-hover:#f2ba44; --nav-ink:#402402; }
+  html body nav.nav.nav--accented .support-btn { --nav-accent:#23733e; --nav-hover:#17592e; --nav-ink:#ffffff; }
+  html body nav.nav.nav--accented .nav-inner > :is(.home-btn, .admin-link, .config-btn, .pakn-btn, .stats-btn, .deep-refresh-btn),
+html body nav.nav.nav--accented .nav-support-actions > .support-btn {
+    min-height:44px!important;
+    padding:8px 12px!important;
+    border:1px solid var(--nav-hover)!important;
+    border-radius:10px!important;
+    background:var(--nav-accent)!important;
+    color:var(--nav-ink)!important;
+    box-shadow:0 2px 4px #21283c24,inset 0 1px 0 #ffffff26!important;
+    font-size:clamp(.8125rem,1.06vw,.9375rem)!important;
+    font-weight:800!important;
+    line-height:1.22!important;
+    text-align:center!important;
+    text-decoration:none!important;
+    animation:none!important;
+    transition:background-color .16s ease, box-shadow .16s ease!important;
+  }
+  html body nav.nav.nav--accented .nav-inner > :is(.home-btn, .admin-link, .config-btn, .pakn-btn, .stats-btn, .deep-refresh-btn):is(:hover,:focus-visible),
+  html body nav.nav.nav--accented .nav-support-actions > .support-btn:is(:hover,:focus-visible) {
+    background:var(--nav-hover)!important;
+    color:var(--nav-ink)!important;
+    transform:none!important;
+    box-shadow:0 3px 8px #21283c36!important;
+  }
+  html body nav.nav.nav--accented .nav-inner :is(button,a):focus-visible { outline:2px solid #112848!important; outline-offset:2px!important; }
+  @media(min-width:901px) {
+    html body nav.nav.nav--accented .nav-inner {
+      display:flex!important; flex-wrap:wrap!important; justify-content:center!important;
+      align-items:stretch!important; gap:8px!important; overflow:visible!important;
+    }
+    html body nav.nav.nav--accented .nav-inner > :is(.home-btn, .admin-link, .config-btn, .pakn-btn, .stats-btn, .deep-refresh-btn) {
+      width:auto!important; min-width:max-content!important; max-width:none!important; flex:0 1 auto!important;
+    }
+    html body nav.nav.nav--accented .nav-inner > .nav-support-actions { width:auto!important; max-width:none!important; }
+  }
+  @media(max-width:900px) {
+    html body nav.nav.nav--accented .nav-inner > :is(.home-btn, .admin-link, .config-btn, .pakn-btn, .stats-btn, .deep-refresh-btn) {
+      padding:6px!important; min-width:0!important; width:100%!important; white-space:normal!important;
+    }
+    html body nav.nav.nav--accented .nav-inner > .nav-support-actions { grid-column:1/-1!important; }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    html body nav.nav.nav--accented .nav-inner > :is(.home-btn, .admin-link, .config-btn, .pakn-btn, .stats-btn, .deep-refresh-btn),
+html body nav.nav.nav--accented .nav-support-actions > .support-btn { transition:none!important; }
+  }
+</style>
 </head>
 <body>
   <div class="ml-utility"><div class="ml-utility-inner"><div id="clock" class="clock">00/00/0000 00:00:00</div><a href="https://dichvucong.gov.vn/" target="_blank" rel="noopener noreferrer">Cổng Dịch vụ công Quốc gia ↗</a><button id="themeBtn" class="theme-btn" title="Đổi giao diện" aria-label="Đổi giao diện">☾</button></div></div><header class="header"><div class="header-inner"><div class="header-title"><div class="logo"><img src="https://binhphuoc.gov.vn/uploads/binhphuoc/news/2022_05/image_7.png?v=20261024-01" alt="Logo Cải cách hành chính"></div><div><h1>TRUNG TÂM PHỤC VỤ HÀNH CHÍNH CÔNG</h1><p>TỈNH ĐIỆN BIÊN · PHƯỜNG MƯỜNG LAY</p><div class="header-slogan">HÀNH CHÍNH PHỤC VỤ</div></div></div></div></header>
-  <nav class="nav"><div class="nav-inner"><button class="home-btn" onclick="location.reload()">⌂ &nbsp;TRANG CHỦ</button><a class="admin-link" href="/quan-tri.html" target="_blank" rel="noopener noreferrer" title="Trang quản trị">⚙ QUẢN TRỊ</a><button id="configBtn" class="config-btn" title="Cấu hình lĩnh vực hiển thị">⚙ &nbsp;CẤU HÌNH</button><button class="pakn-btn" onclick="window.open('https://ndc.dichvucong.gov.vn/', '_blank')">☑ &nbsp;HƯỚNG DẪN TRA CỨU</button><button id="statsBtn" class="stats-btn" type="button" aria-haspopup="dialog" aria-controls="statsModal" title="Thống kê danh mục và lượt truy cập">▥ &nbsp;THỐNG KÊ</button><button id="deepRefreshBtn" class="deep-refresh-btn" type="button" title="Làm mới sâu trang và bỏ cache">⟳ &nbsp;LÀM MỚI</button>
+  <nav class="nav nav--accented"><div class="nav-inner"><button class="home-btn" onclick="location.reload()">⌂ &nbsp;TRANG CHỦ</button><a class="admin-link" href="/quan-tri.html" target="_blank" rel="noopener noreferrer" title="Trang quản trị">⚙ QUẢN TRỊ</a><button id="configBtn" class="config-btn" title="Cấu hình lĩnh vực hiển thị">⚙ &nbsp;CẤU HÌNH</button><button class="pakn-btn" onclick="window.open('https://ndc.dichvucong.gov.vn/', '_blank')">☑ &nbsp;HƯỚNG DẪN TRA CỨU</button><button id="statsBtn" class="stats-btn" type="button" aria-haspopup="dialog" aria-controls="statsModal" title="Thống kê danh mục và lượt truy cập">▥ &nbsp;THỐNG KÊ</button><button id="deepRefreshBtn" class="deep-refresh-btn" type="button" title="Làm mới sâu trang và bỏ cache">⟳ &nbsp;LÀM MỚI</button>
     <div class="nav-support-actions" role="group" aria-label="Hỗ trợ và chỉ đường">
       <a class="support-btn" href="tel:0932293502" title="Gọi số điện thoại hỗ trợ">
         <span class="nav-support-icon" aria-hidden="true">☎</span>
