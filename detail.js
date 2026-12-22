@@ -33,16 +33,36 @@
   function info(label, v, wide) {
     return `<div class="dvc-info-item ${wide ? "wide" : ""}"><span>${label}</span><strong>${esc(v || "Chưa có dữ liệu")}</strong></div>`;
   }
+  const submissionLabels = { ONLINE: "Trực tuyến", DIRECT: "Trực tiếp", POSTAL: "Qua dịch vụ bưu chính" };
+  const durationUnits = { WORKING_DAY: "ngày làm việc", DAY: "ngày", HOUR: "giờ", MINUTE: "phút", WEEK: "tuần", MONTH: "tháng", YEAR: "năm", OTHER: "(đơn vị khác)" };
+
+  function localDuration(text) {
+    return text.replace(/\b(\d+(?:[.,]\d+)?)\s+(WORKING_DAY|DAY|HOUR|MINUTE|WEEK|MONTH|YEAR|OTHER)\b/gi,
+      (_, amount, unit) => amount + " " + durationUnits[unit.toUpperCase()]);
+  }
+
+  function parseMethods(text) {
+    return String(text ?? "").trim().split(/\s+(?=(?:ONLINE|DIRECT|POSTAL)(?:[^\S\r\n]*[—–-]|[^\S\r\n]*(?:\r?\n|$)))/i).filter(Boolean).map(part => {
+      const match = part.match(/^(ONLINE|DIRECT|POSTAL)(?:\s*[—–-]\s*([\s\S]*))?$/i);
+      if (!match) return { duration: localDuration(part) };
+      const [duration, ...notes] = (match[2] || "").split(/\s+[—–-]\s+/);
+      return { label: submissionLabels[match[1].toUpperCase()], duration: localDuration(duration.trim()), notes: notes.join(" — ").trim() };
+    });
+  }
+
+  function deadlineInfo(text) {
+    const items = parseMethods(text);
+    return `<div class="dvc-info-item"><span>Thời hạn:</span><strong>${items.length ? items.map(({ label, duration, notes }) =>
+      esc((label ? label + ": " : "") + (duration || "Chưa có dữ liệu") + (notes ? " — " + notes : "")).replace(/\n/g, "<br>")
+    ).join("<br>") : "Chưa có dữ liệu"}</strong></div>`;
+  }
+
   function tableMethods(text) {
-    const raw = String(text ?? "").trim();
-    if (!raw) return `<div class="detail-empty">Chưa có dữ liệu</div>`;
-    const parts = raw.split(/\s+(?=(?:ONLINE|DIRECT|POSTAL)\s*[—-])/i);
-    if (parts.length < 2) return lines(raw);
-    return `<div class="dvc-table-wrap"><table class="dvc-table"><thead><tr><th>HÌNH THỨC</th><th>THỜI GIAN GIẢI QUYẾT</th><th>PHÍ / LỆ PHÍ</th><th>MÔ TẢ THÊM</th></tr></thead><tbody>${parts.map(p => {
-      const m = p.match(/^(ONLINE|DIRECT|POSTAL)\s*[—-]\s*([^—-]+)(?:\s*[—-]\s*(.*))?$/i);
-      if (!m) return `<tr><td colspan="4">${esc(p)}</td></tr>`;
-      const labels = { ONLINE: "Trực tuyến", DIRECT: "Trực tiếp", POSTAL: "Bưu chính" };
-      return `<tr><td class="dvc-red">${labels[m[1].toUpperCase()]}</td><td class="dvc-red">${esc(m[2])}</td><td>${esc(value(window.__dvcCurrentItem, ["phiLePhi", "fees"]))}</td><td>${esc(m[3] || "Không có")}</td></tr>`;
+    const items = parseMethods(text);
+    if (!items.some(item => item.label)) return lines(items[0]?.duration);
+    return `<div class="dvc-table-wrap"><table class="dvc-table"><thead><tr><th>HÌNH THỨC</th><th>THỜI GIAN GIẢI QUYẾT</th><th>PHÍ / LỆ PHÍ</th><th>MÔ TẢ THÊM</th></tr></thead><tbody>${items.map(({ label, duration, notes }) => {
+      if (!label) return `<tr><td colspan="4">${esc(duration)}</td></tr>`;
+      return `<tr><td class="dvc-red">${esc(label)}</td><td class="dvc-red">${esc(duration || "Chưa có dữ liệu")}</td><td>${esc(value(window.__dvcCurrentItem, ["phiLePhi", "fees"]))}</td><td>${esc(notes || "Không có").replace(/\n/g, "<br>")}</td></tr>`;
     }).join("")}</tbody></table></div>`;
   }
   async function loadDetails() {
@@ -143,7 +163,7 @@
         <div class="dvc-detail-scroll">
           <div class="dvc-summary"><div class="dvc-summary-main"><h1>${esc(item.ten || "")}</h1><div class="dvc-field-line"><b>Lĩnh vực:</b><span>${esc(item.linhVuc || "Chưa cập nhật")}</span></div></div>${submitUrl ? `<div class="dvc-qr"><img src="${QR_BASE + encodeURIComponent(submitUrl)}" alt="QR nộp hồ sơ trực tuyến"><strong>${esc(qrText)}<br>${isSubmitLink ? "TRỰC TUYẾN" : "TTHC"}</strong></div>` : ""}</div>
           <div class="dvc-info-grid">
-            ${info("Mã TTHC:", item.ma)}${info("Số Quyết định:", decision)}${info("Kết quả thực hiện:", result, true)}${info("Cơ quan ban hành:", item.coQuanChuTri)}${info("Cơ quan thực hiện:", agencies, true)}${info("Mã cơ quan thực hiện:", item.maCoQuan)}${info("Cấp thực hiện:", item.cap)}${info("Loại thủ tục:", service)}${info("Đối chiếu mã/tên trên Cổng:", item.dvcqgCheckLabel || "Chưa có dữ liệu tham chiếu", true)}${item.dvcqgName && item.dvcqgCheckStatus === "name_mismatch" ? info("Tên trong nguồn tham chiếu:", item.dvcqgName, true) : ""}${info("Nguồn danh mục:", item.nguon || "Cổng Dịch vụ công Quốc gia")}${info("Mã dịch vụ công:", item.maThucHien)}${info("Hệ thống thực hiện:", item.loaiHeThong, true)}${info("Trạng thái:", item.trangThai)}${info("Thời hạn:", time)}${info("Đối tượng thực hiện:", target, true)}${info("Cơ quan phối hợp:", coordinating, true)}${info("Địa chỉ tiếp nhận:", receive, true)}
+            ${info("Mã TTHC:", item.ma)}${info("Số Quyết định:", decision)}${info("Kết quả thực hiện:", result, true)}${info("Cơ quan ban hành:", item.coQuanChuTri)}${info("Cơ quan thực hiện:", agencies, true)}${info("Mã cơ quan thực hiện:", item.maCoQuan)}${info("Cấp thực hiện:", item.cap)}${info("Loại thủ tục:", service)}${info("Đối chiếu mã/tên trên Cổng:", item.dvcqgCheckLabel || "Chưa có dữ liệu tham chiếu", true)}${item.dvcqgName && item.dvcqgCheckStatus === "name_mismatch" ? info("Tên trong nguồn tham chiếu:", item.dvcqgName, true) : ""}${info("Nguồn danh mục:", "Cổng Dịch vụ công quốc gia")}${info("Mã dịch vụ công:", item.maThucHien)}${info("Hệ thống thực hiện:", item.loaiHeThong, true)}${info("Trạng thái:", item.trangThai)}${deadlineInfo(time)}${info("Đối tượng thực hiện:", target, true)}${info("Cơ quan phối hợp:", coordinating, true)}${info("Địa chỉ tiếp nhận:", receive, true)}
           </div>
           <div class="dvc-tabs"><button class="dvc-tab active" data-tab="method">☷ Cách thức & Trình tự</button><button class="dvc-tab" data-tab="dossier">▰ Thành phần hồ sơ</button><button class="dvc-tab" data-tab="condition">● Yêu cầu & Điều kiện</button><button class="dvc-tab" data-tab="legal">⚖ Căn cứ pháp lý</button></div>
           <div class="dvc-tab-content active" id="dvc-tab-method"><h2>1. CÁCH THỨC THỰC HIỆN</h2>${tableMethods(methods)}<h2>2. TRÌNH TỰ THỰC HIỆN</h2>${lines(steps)}</div>
